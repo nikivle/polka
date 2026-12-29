@@ -14,6 +14,29 @@ class Extra{
  static int ok,fail;
  static void C(bool b,string test){if(b)ok++;else fail++;Console.WriteLine((b?"OK ":"FAIL ")+test);}
  static List<Entry> E(params Entry[] es){return es.ToList();}
+ static bool Cancelled(Action run,CancellationToken token){
+  try{run();return false;}
+  catch(OperationCanceledException e){return token.IsCancellationRequested&&e.CancellationToken==token;}
+ }
+ static void CheckCancellation(Settings s){
+  var dir=D("cancel");
+  F(dir,"one.txt");F(dir,"two.txt");
+  using(var cts=new CancellationTokenSource())using(var scan=new Scanner(s,cts.Token)){
+   cts.Cancel();
+   C(Cancelled(()=>scan.Scan(2,"@pc","",false),cts.Token),"cancel PC scan before start");
+  }
+  // Pause the real file iterator at a known point, independent of disk speed.
+  foreach(int count in new[]{1,2}){
+   using(var cts=new CancellationTokenSource())using(var scan=new Scanner(s,cts.Token))
+   using(var files=scan.Files(dir,true,true).GetEnumerator()){
+    bool ready=files.MoveNext()&&(count==1||files.MoveNext());
+    cts.Cancel();
+    C(ready&&Cancelled(()=>files.MoveNext(),cts.Token),"cancel PC scan after file "+count);
+   }
+  }
+  using(var scan=new Scanner(s,CancellationToken.None))
+   C(scan.Scan(2,dir,"",false).Count==2,"fresh search after cancellation");
+ }
  static void Checks(){
  root=Droot();Data.Desktop=D("desk");Data.Shared=D("shared");Data.Start=D("menu");Data.AllStart=D("common");Data.Home=D("storage");
  var s=new Settings();using(var sc=new Scanner(s,CancellationToken.None)){
@@ -90,8 +113,7 @@ class Extra{
  var many=D("many");for(int i=0;i<5002;i++)F(many,i+".txt");
  C(sc.Scan(2,many,"",false).Count==5000&&sc.Limited,"5000 result limit");
  }
- using(var cts=new CancellationTokenSource(250))using(var scan=new Scanner(s,cts.Token)){
- bool cancel=false;try{scan.Scan(2,"@pc","QA_NO_MATCH_0795",false);}catch(OperationCanceledException){cancel=true;}C(cancel,"cancel PC scan");}
+ CheckCancellation(s);
  var paths=Enumerable.Range(0,37).Select(i=>new Entry{PathName=Path.Combine(Environment.GetEnvironmentVariable("APPDATA"),"A & Я "+i+".lnk")}).ToList();
  var expected=Enumerable.Range(0,37).Select(i=>@"%APPDATA%\A & Я "+i+".lnk");
  foreach(int mode in new[]{0,2}){

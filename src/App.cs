@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.7.1.0")]
+[assembly:AssemblyVersion("1.7.2.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.7.1 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.7.2 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;

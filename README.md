@@ -10,7 +10,7 @@ Polka groups Windows desktop icons by task. Keep work tools together, place game
 
 **[Download Polka.exe](https://github.com/nikivle/polka/releases/latest/download/Polka.exe)** · [Release files and SHA-256 checksums](https://github.com/nikivle/polka/releases/latest)
 
-Windows 10 and 11 · .NET Framework 4.8 · Russian interface · No installer. The executable is unsigned. Tested on Windows 11.
+Windows 10 and 11 · .NET Framework 4.8 · Russian interface · No installer. The executable is unsigned. Tested on Windows 10 and 11.
 
 <p>
   <img src="images/frames.png" width="46%" alt="Frame editor with a preview of a browser group">

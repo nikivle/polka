@@ -244,6 +244,7 @@ class Scanner:IDisposable {
  }
  static readonly string[] Noise={"unins","uninstall","удалени","удалить","setup","install.exe","updater","crashpad","crashreport","helper.exe","vcredist","redist","repair.exe"};
  public IEnumerable<string> Files(string root,bool deep,bool pc){
+  Token.ThrowIfCancellationRequested();
   if(String.IsNullOrEmpty(root)||!Directory.Exists(root)){Skip++;yield break;}
   var stack=new Stack<string>(); stack.Push(root);
   while(stack.Count>0){
@@ -251,16 +252,20 @@ class Scanner:IDisposable {
    string dir=stack.Pop();string[] files;
    try{files=Directory.GetFiles(dir);}catch{Skip++;continue;}
    foreach(var p in files){Token.ThrowIfCancellationRequested();yield return p;}
+   Token.ThrowIfCancellationRequested();
    if(!deep)continue;
-   try{
-    foreach(string child in Directory.GetDirectories(dir)){
-     if(pc&&(Data.CI.Equals(child,Environment.GetFolderPath(Environment.SpecialFolder.Windows))||Data.CI.Equals(Path.GetFileName(child),"$Recycle.Bin")||Data.CI.Equals(child,Data.Home)))continue;
-     try{if((File.GetAttributes(child)&(FileAttributes.ReparsePoint|FileAttributes.System))==0)stack.Push(child);}catch{Skip++;}
-    }
-   }catch{Skip++;}
+   string[] children;
+   try{children=Directory.GetDirectories(dir);}catch{Skip++;continue;}
+   foreach(string child in children){
+    Token.ThrowIfCancellationRequested();
+    if(pc&&(Data.CI.Equals(child,Environment.GetFolderPath(Environment.SpecialFolder.Windows))||Data.CI.Equals(Path.GetFileName(child),"$Recycle.Bin")||Data.CI.Equals(child,Data.Home)))continue;
+    try{if((File.GetAttributes(child)&(FileAttributes.ReparsePoint|FileAttributes.System))==0)stack.Push(child);}catch{Skip++;}
+   }
   }
+  Token.ThrowIfCancellationRequested();
  }
  public List<Entry> Scan(int page,string folder,string query,bool programs){
+  Token.ThrowIfCancellationRequested();
   var desk=new List<Entry>();var rows=new List<Entry>();
   var seen=new HashSet<string>(Data.CI);var known=new HashSet<string>(StringComparer.Ordinal);
   if(page==0||page==2)foreach(string dir in new[]{Data.Desktop,Data.Shared}){
@@ -294,6 +299,7 @@ class Scanner:IDisposable {
   }
   foreach(var group in rows.Where(x=>x.Target!=""&&!x.Broken).GroupBy(x=>x.Key,StringComparer.Ordinal).Where(g=>g.Count()>1))
    foreach(var e in group){e.Duplicate=true;if(page!=2&&!e.Excluded)e.Status=e.Common?"Повтор · общий":"Повтор";}
+  Token.ThrowIfCancellationRequested();
   return rows;
  }
  public void Dispose(){if(shell!=null)Marshal.FinalReleaseComObject(shell);}

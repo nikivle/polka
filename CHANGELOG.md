@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.7.2
+
+- Search now honours cancellation while checking subfolders and after the last file. Cancellation tests use a fixed set of files and no timer.
+- Поиск учитывает отмену при проверке вложенных папок и после последнего файла. Проверки отмены выполняются на заданном наборе файлов без таймера.
+
 ## 1.7.1
 
 - Add your own application names to the Work group using a local text file. Manual assignments still take priority.

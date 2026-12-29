@@ -10,7 +10,7 @@
 
 **[Скачать Polka.exe](https://github.com/nikivle/polka/releases/latest/download/Polka.exe)** · [Все файлы и контрольные суммы SHA-256](https://github.com/nikivle/polka/releases/latest) · [Подробная инструкция](src/Readme.txt)
 
-Windows 10 и 11 · .NET Framework 4.8 · Русский интерфейс. Установка не требуется. Файл без цифровой подписи. Программа протестирована на Windows 11.
+Windows 10 и 11 · .NET Framework 4.8 · Русский интерфейс. Установка не требуется. Файл без цифровой подписи. Программа протестирована на Windows 10 и 11.
 
 <p>
   <img src="images/frames.png" width="46%" alt="Редактор рамок с примером группы браузеров">
