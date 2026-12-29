@@ -114,7 +114,7 @@
  </Canvas></Border><TextBlock Text="Полка" FontWeight="Bold" FontSize="25" Margin="11,0,0,2" VerticalAlignment="Center"/></StackPanel>
  <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,23">
  <TextBlock Name="WatchStatus" Style="{StaticResource Small}" Foreground="{DynamicResource Link}" Margin="0,0,0,15"/>
- <TextBlock Text="ПОЛКА   /   1.7.2" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
+ <TextBlock Text="ПОЛКА   /   1.8.0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
  <StackPanel>
  <TextBlock Text="ОРГАНИЗАЦИЯ" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" FontSize="11" Margin="12,0,0,10"/>
  <StackPanel Name="Menu"/>
@@ -195,7 +195,7 @@
  <DataGridTemplateColumn Header="Название" Width="1.65*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
  <DockPanel><Border Height="31" Width="31" CornerRadius="8" Background="{Binding Tint}" Margin="0,0,10,0"><TextBlock FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" FontFamily="Segoe MDL2 Assets" Text="{Binding Glyph}" Foreground="{Binding Ink}"/></Border>
  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
- <DataGridTextColumn Header="Категория" Binding="{Binding Category}" Width="1.15*" ElementStyle="{StaticResource Clip}"/>
+ <DataGridTextColumn Header="Категория" Binding="{Binding GroupLabel}" Width="1.15*" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Создан" Binding="{Binding DateText}" Width="99" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width=".9*" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Новое место" Binding="{Binding Plan}" Width="1.2*" ElementStyle="{StaticResource Clip}"/>

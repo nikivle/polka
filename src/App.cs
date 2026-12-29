@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.7.2.0")]
+[assembly:AssemblyVersion("1.8.0.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.7.2 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.8.0 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -201,13 +201,24 @@ partial class App {
  }
  void EditGroup(){
   var item=table.SelectedItem as Entry;if(item==null||!Intelligent)return;
-  var box=new Window{Title="Группа объекта",Width=510,Height=315,WindowStartupLocation=WindowStartupLocation.CenterOwner,Owner=w,ResizeMode=ResizeMode.NoResize,FontFamily=w.FontFamily,FontSize=14};Theme.Dialog(box,w,"Surface");
+  var box=new Window{Title="Группа объекта",Width=540,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Owner=w,ResizeMode=ResizeMode.NoResize,FontFamily=w.FontFamily,FontSize=14};Theme.Dialog(box,w,"Surface");
   var panel=new StackPanel{Margin=new Thickness(23)};box.Content=panel;
   panel.Children.Add(new TextBlock{Text=item.Name,FontSize=19,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=item.PathName});
   panel.Children.Add(new TextBlock{Text=item.Reason,Margin=new Thickness(0,8,0,16),TextWrapping=TextWrapping.Wrap});
   panel.Children.Add(new TextBlock{Text="Выберите группу или введите своё название",Margin=new Thickness(0,0,0,6)});
   var combo=new ComboBox{IsEditable=true,ItemsSource=Smart.Groups.Concat(rows.Select(e=>e.Category)).Concat(s.Assigned.Select(a=>a.Group)).Distinct().ToList(),Text=item.Category,Height=34,VerticalContentAlignment=VerticalAlignment.Center};
   panel.Children.Add(combo);
+  if(item.Suggestions.Length>0){
+   var suggestions=new WrapPanel{Margin=new Thickness(0,10,0,0)};
+   foreach(var label in item.Suggestions){
+    string choice=label;
+    var chip=new Button{Content=choice,Style=(Style)w.Resources[typeof(Button)],Margin=new Thickness(0,4,6,0),Padding=new Thickness(10,4,10,4)};
+    chip.Click+=delegate{combo.Text=choice;};
+    suggestions.Children.Add(chip);
+   }
+   panel.Children.Add(suggestions);
+  }
+  if(item.Match!=null)panel.Children.Add(new TextBlock{Text="Такой же выбор будет применён для ярлыков с той же целью и параметрами запуска. При разных назначениях решаете вы.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
   var buttons=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,22,0,0),HorizontalAlignment=HorizontalAlignment.Right};
   var reset=new Button{Content="Автоматически",Style=(Style)w.Resources[typeof(Button)]};
   var cancel=new Button{Content="Назад",IsCancel=true,Style=(Style)w.Resources[typeof(Button)],Margin=new Thickness(8,0,8,0)};
@@ -218,7 +229,7 @@ partial class App {
   save.Click+=delegate{if(!String.IsNullOrWhiteSpace(combo.Text)&&combo.Text.Trim().Length<=42)box.DialogResult=true;else MessageBox.Show(box,"Введите от 1 до 42 символов.");};
   if(box.ShowDialog()!=true)return;
   var prior=s.Assigned.FirstOrDefault(a=>Data.CI.Equals(a.Path,item.PathName));
-  var change=new EditRecord{Path=item.PathName,OldGroup=prior==null?null:prior.Group,NewGroup=clear?null:combo.Text.Trim()};
+  var change=new EditRecord{Path=item.PathName,OldMatch=prior==null?null:prior.Match,NewMatch=clear?null:item.Match,OldGroup=prior==null?null:prior.Group,NewGroup=clear?null:combo.Text.Trim()};
   if(change.OldGroup==change.NewGroup)return;
   var batch=Actions.Plan(new List<Entry>(),"edit","Изменение группы");batch.Edits.Add(change);
   Actions.Run(batch,false);Board.Commit(s,batch,false);Persist();B("Undo").IsEnabled=true;
@@ -281,7 +292,7 @@ partial class App {
   }else{
    Options("Mode",new[]{"Значки · столбцы|Значки · строки|По папкам|Компактно|Умная раскладка","Создать группы","На рабочий стол","Панель задач|Пуск · Windows 11|Пуск · Windows 10"}[id],id==0?s.Mode:0);
    C("Mode").IsEnabled=id==0||id==3;
-   Options("Filter",id==2?"Все файлы|Нет ярлыка|Уже есть|Недоступные":id==0?"Все объекты|Повторы|Игры|Недоступные|Личные|Общие|Разобрать":"Все ярлыки|Повторы|Игры|Недоступные|Личные|Общие",id==2?1:0);
+   Options("Filter",id==2?"Все файлы|Нет ярлыка|Уже есть|Недоступные":id==0?"Все объекты|Повторы|Игры|Недоступные|Личные|Общие|Разобрать|Проверить группы":"Все ярлыки|Повторы|Игры|Недоступные|Личные|Общие",id==2?1:0);
    TBox("Search").Text="";
    table.Columns[3].Header=s.Date==0?"Создан":"Изменён";
    Show("CompactBar",Compact);Show("SmartBar",Intelligent);Show("Sort",!Intelligent);Show("Preset",Intelligent);if(id==2)SearchHint();
@@ -310,7 +321,7 @@ partial class App {
   int id=page;
   var thread=new Thread(new ThreadStart(delegate{
    List<Entry> result=new List<Entry>();string problem="";
-   try{using(var scan=new Scanner(s,token)){result=scan.Scan(id,dir,query,programs);skipped=scan.Skip;limited=scan.Limited;}}
+   try{using(var scan=new Scanner(s,token)){result=scan.Scan(id,dir,query,programs);if(id==0)foreach(var row in result){token.ThrowIfCancellationRequested();Smart.Metadata(row);}skipped=scan.Skip;limited=scan.Limited;}}
    catch(OperationCanceledException){problem="Поиск остановлен.";}catch(Exception ex){problem=ex.Message;}
    w.Dispatcher.BeginInvoke(new Action(delegate{
     Lock(false);rows=result;scanned=true;scanInfo=problem;viewError="";auto=false;
@@ -346,8 +357,8 @@ partial class App {
   B("Reverse").SetResourceReference(Control.BackgroundProperty,!Intelligent&&s.Reverse?"Tint":"Surface");
   B("Reverse").ToolTip=Intelligent?"Следующий вариант":s.Reverse?"Вернуть обычный порядок":"Обратный порядок";
   var filtered=rows.Where(e=>(page!=0||Position||e.Shortcut)&&(q==""||(e.Detail+" "+e.Category+" "+e.Name).IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0)
-   &&(f<=0||(page==2?(f==1?e.Missing:f==2?!e.Missing:e.Broken):(f==1?e.Duplicate:f==2?e.Category=="Игры":f==3?e.Broken:f==4?!e.Common:f==5?e.Common:e.Category=="Разобрать"))));
-  shown=Intelligent?filtered.OrderBy(e=>Smart.Priority(e.Category)).ThenBy(e=>e.Category).ThenBy(Smart.Rank).ThenBy(e=>e.Name).ToList():Data.Order(filtered,s);table.ItemsSource=shown;
+   &&(f<=0||(page==2?(f==1?e.Missing:f==2?!e.Missing:e.Broken):(f==1?e.Duplicate:f==2?e.Category=="Игры":f==3?e.Broken:f==4?!e.Common:f==5?e.Common:f==7?e.Review:e.Category=="Разобрать"))));
+  shown=Intelligent?filtered.OrderBy(e=>Smart.Priority(e.Category)).ThenBy(e=>e.Category).ThenBy(Smart.Cluster).ThenBy(Smart.Rank).ThenBy(e=>e.Name).ToList():Data.Order(filtered,s);table.ItemsSource=shown;
   B("Assign").IsEnabled=table.SelectedItem!=null;
   if(shown.Count>0)table.ScrollIntoView(shown[0]);
   var population=rows.Where(e=>page!=0||Position||e.Shortcut).ToList();
@@ -375,7 +386,9 @@ partial class App {
   Show("CompactBar",Compact);C("Gap").IsEnabled=K("Blocks").IsEnabled=s.Sort==0;
   bool fits=true;
   if(Intelligent){
-   L("PresetHint").Text=Smart.Hints[s.Variant];
+   int review=rows.Count(e=>e.Review);
+   L("PresetHint").Text=review>0?"Проверить группы · "+review+"   ·   Выберите фильтр или строку с ?":Smart.Hints[s.Variant];
+   L("PresetHint").ToolTip=Smart.Hints[s.Variant];
    fits=grid!=null&&Board.Plan(grid,selected,s,s.Variant);
   }else if(Compact)fits=grid!=null&&grid.Arrange(selected,s);
   else if(Position)Data.Positions(selected,C("Mode").SelectedIndex);

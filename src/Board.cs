@@ -46,12 +46,12 @@ public class FramePrefs{
  }
 }
 public class EditRecord{
- public string Path,OldGroup,NewGroup;
+ public string Path,OldGroup,NewGroup,OldMatch,NewMatch;
  public SavedCell OldCell,NewCell;
 }
 class Board {
  public class Item{
-  public string Path,Group,InitialGroup;
+  public string Path,Group,InitialGroup,Match;
   public XY At,Initial,Current;
   public bool CanMove;
   public Item Copy(){return (Item)MemberwiseClone();}
@@ -70,7 +70,7 @@ class Board {
    bool can=known&&!e.Excluded&&movable.Contains(kv.Key);
    var p=proposed&&can?e.NewPoint:kv.Value;
    string group=known?e.Category:"";
-   Items.Add(new Item{Path=kv.Key,Group=group,InitialGroup=group,At=p,Initial=p,Current=kv.Value,CanMove=can});
+   Items.Add(new Item{Path=kv.Key,Match=known?e.Match:null,Group=group,InitialGroup=group,At=p,Initial=p,Current=kv.Value,CanMove=can});
   }
  }
  public Board Copy(){
@@ -174,7 +174,7 @@ class Board {
    var assigned=s.Assigned.FirstOrDefault(a=>Data.CI.Equals(a.Path,t.Path));
    var old=s.Frames.Cells.FirstOrDefault(c=>Data.CI.Equals(c.Path,t.Path)&&c.Profile==Profile);
    if(old!=null&&old.Position.Equals(t.At)&&old.Group==t.Group&&t.InitialGroup==t.Group)continue;
-   b.Edits.Add(new EditRecord{Path=t.Path,OldCell=old,NewCell=new SavedCell{Path=t.Path,Profile=Profile,Group=t.Group,Position=t.At},OldGroup=assigned==null?null:assigned.Group,NewGroup=t.Group!=t.InitialGroup?t.Group:(assigned==null?null:assigned.Group)});
+   b.Edits.Add(new EditRecord{Path=t.Path,OldMatch=assigned==null?null:assigned.Match,NewMatch=t.Match,OldCell=old,NewCell=new SavedCell{Path=t.Path,Profile=Profile,Group=t.Group,Position=t.At},OldGroup=assigned==null?null:assigned.Group,NewGroup=t.Group!=t.InitialGroup?t.Group:(assigned==null?null:assigned.Group)});
   }
  }
  public static void Commit(Settings s,Batch b,bool undo){
@@ -182,7 +182,7 @@ class Board {
    if(edit.OldGroup!=edit.NewGroup){
     s.Assigned.RemoveAll(a=>Data.CI.Equals(a.Path,edit.Path));
     var group=undo?edit.OldGroup:edit.NewGroup;
-    if(group!=null)s.Assigned.Add(new Assignment{Path=edit.Path,Group=group});
+    if(group!=null)s.Assigned.Add(new Assignment{Path=edit.Path,Group=group,Match=undo?edit.OldMatch:edit.NewMatch});
    }
    if(edit.NewCell==null)continue; // A direct assignment leaves all per-profile cells intact.
    s.Frames.Cells.RemoveAll(c=>c.Profile==edit.NewCell.Profile&&Data.CI.Equals(c.Path,edit.Path));

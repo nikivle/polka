@@ -37,6 +37,31 @@ class Extra{
   using(var scan=new Scanner(s,CancellationToken.None))
    C(scan.Scan(2,dir,"",false).Count==2,"fresh search after cancellation");
  }
+ static void Intelligence(){
+  var s=new Settings();
+  Func<string,string,Entry> app=(file,args)=>new Entry{Name=file,PathName=file+".lnk",Target=@"C:\Test\engine.exe",Shortcut=true,Args=args,Category="Программы",Metadata=""};
+  var source=app("one","-p a");var copy=app("two","-p a");var profile=app("three","-p b");
+  var batch=new Batch();batch.Edits.Add(new EditRecord{Path=source.PathName,NewGroup="Студия",NewMatch=source.Match});
+  Board.Commit(s,batch,false);
+  Smart.Classify(E(source,copy,profile),s,true);
+  C(source.Category=="Студия"&&copy.Category=="Студия"&&profile.Category!="Студия","learn exact launch identity only");
+  C(!source.Match.Contains("engine")&&source.Match==copy.Match,"no raw launch arguments in match key");
+  s.Assigned.Add(new Assignment{Path="four.lnk",Match=source.Match,Group="Игры"});
+  Smart.Classify(E(source,copy),s,true);
+  C(source.Category=="Студия"&&copy.Review&&copy.Suggestions.Contains("Игры")&&copy.Suggestions.Contains("Студия"),"conflicting choices require review");
+  s.Assigned.RemoveAt(1);Board.Commit(s,batch,true);
+  Smart.Classify(E(copy),s,true);
+  C(copy.Category=="Разобрать"&&copy.Review,"undo forgets suggestion");
+  var plugin=app("effect","");plugin.Metadata="Waves Audio";
+  var game=app("Steam","steam://run/123");game.Target=@"C:\Steam\steam.exe";
+  var disks=app("CrystalDiskInfo","");var tool=app("Utility","");tool.Target=@"C:\Programs\JetBrains\idea.exe";
+  Smart.Classify(E(plugin,game,disks,tool),s,true);
+  C(plugin.Category=="Музыка"&&plugin.Family=="Плагины"&&plugin.Review,"publisher and subgroup");
+  C(disks.Family=="Диски"&&tool.Category=="Работа","disk and installation folder");
+  C(game.Category=="Игры"&&game.Suggestions.Contains("Лаунчеры"),"game arguments override launcher");
+  Smart.Classify(E(plugin),s,false);
+  C(!plugin.Review&&plugin.Category=="Программы"&&plugin.Reason==null,"ordinary mode unaffected");
+ }
  static void Checks(){
  root=Droot();Data.Desktop=D("desk");Data.Shared=D("shared");Data.Start=D("menu");Data.AllStart=D("common");Data.Home=D("storage");
  var s=new Settings();using(var sc=new Scanner(s,CancellationToken.None)){
@@ -114,6 +139,7 @@ class Extra{
  C(sc.Scan(2,many,"",false).Count==5000&&sc.Limited,"5000 result limit");
  }
  CheckCancellation(s);
+ Intelligence();
  var paths=Enumerable.Range(0,37).Select(i=>new Entry{PathName=Path.Combine(Environment.GetEnvironmentVariable("APPDATA"),"A & Я "+i+".lnk")}).ToList();
  var expected=Enumerable.Range(0,37).Select(i=>@"%APPDATA%\A & Я "+i+".lnk");
  foreach(int mode in new[]{0,2}){

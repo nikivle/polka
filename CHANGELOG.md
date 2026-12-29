@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.8.0
+
+- Group related tools by purpose, review uncertain matches and remember identical shortcuts locally.
+- Умные подгруппы, проверка спорных назначений и локальная память для одинаковых ярлыков.
+
 ## 1.7.2
 
 - Search now honours cancellation while checking subfolders and after the last file. Cancellation tests use a fixed set of files and no timer.

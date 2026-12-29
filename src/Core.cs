@@ -12,7 +12,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-public class Assignment { public string Path,Group; }
+public class Assignment { public string Path,Group,Match; }
 public class Settings {
  public bool AutomaticUpdates;
  public ThemePrefs Look=new ThemePrefs();
@@ -35,6 +35,14 @@ public class Settings {
 }
 public class Entry:INotifyPropertyChanged {
  public string PathName{get;set;} public string Name{get;set;} public string Target{get;set;} public string Args{get;set;}
+ public string Family,Confidence,Metadata;
+ public string[] Suggestions=new string[0];
+ public bool Review;
+ public string GroupLabel{get{return (Review?"?  ":"")+Category;}}
+ public string Match{get{
+  if(!Shortcut||Broken||String.IsNullOrWhiteSpace(Target))return null;
+  using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(Key)));
+ }}
  public string Ordinary,Reason;public string Category{get;set;} public string Note{get;set;} public string Status{get;set;}
  public string Glyph{get;set;} public string Ink{get;set;} public string Tint{get;set;}
  public bool Common,Missing,Duplicate,Broken,Excluded,Located,Shortcut;

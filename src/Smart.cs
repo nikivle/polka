@@ -113,11 +113,100 @@ static class Smart {
   }catch(IOException){}catch(UnauthorizedAccessException){}
   return new string[0];
  }
+ // Read only local, fixed-drive version resources. Cache per scan, never start the file.
+ static readonly Dictionary<string,string> cache=new Dictionary<string,string>(Data.CI);
+ internal static string Metadata(Entry e){
+  if(e.Metadata!=null)return e.Metadata;
+  e.Metadata="";
+  string path=e.Target;
+  if(e.Broken||String.IsNullOrEmpty(path)||!Regex.IsMatch(path,@"^[A-Za-z]:\\.+\.exe$",RegexOptions.IgnoreCase))return "";
+  try{
+   if(new DriveInfo(path.Substring(0,1)).DriveType!=DriveType.Fixed||!File.Exists(path))return "";
+   string key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;
+   string value;lock(cache)if(cache.TryGetValue(key,out value))return e.Metadata=value;
+   var v=System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+   e.Metadata=String.Join(" ",new[]{v.CompanyName,v.ProductName,v.FileDescription,v.OriginalFilename}).Trim();
+   lock(cache){if(cache.Count>=512)cache.Clear();cache[key]=e.Metadata;}
+  }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}
+  return e.Metadata;
+ }
+ static string Family(Entry e,string text){
+  switch(e.Category){
+   case "Музыка":
+    if(Has(text,"waves|kontakt|izotope|vst|komplete|guitar rig|fabfilter"))return "Плагины";
+    if(Has(text,"cosmos|splice|samples|loopcloud"))return "Библиотеки звуков";
+    if(ProjectTypes.Contains(Path.GetExtension(e.Name??""))||ProjectTypes.Any(x=>(e.Target??"").EndsWith(x,StringComparison.OrdinalIgnoreCase)))return "Проекты и аудио";
+    return "Студии и редакторы";
+   case "Диагностика ПК":
+    if(Has(text,"disk|ssd|hdd|drive|smartctl|wiztree|magician|victoria"))return "Диски";
+    if(Has(text,"afterburner|throttlestop|ryzen master|fancontrol|overclock"))return "Частоты и охлаждение";
+    return "Тесты и мониторинг";
+   case "Работа":
+    if(Has(text,"putty|termius|winscp|mstsc|mobaxterm|anydesk|rustdesk|teamviewer|remmina"))return "Подключения";
+    if(Has(text,"visual studio|code.exe|jetbrains|git bash|docker|python"))return "Разработка";
+    break;
+  }
+  return "";
+ }
+ static string Evidence(string value){
+  if(Has(value,"image-line|steinberg|waves audio|ableton|cockos|native instruments|fabfilter|bitwig|presonus|cakewalk|izotope|\\vstplugins\\|\\vst3\\"))return "Музыка";
+  if(Has(value,"crystal dew world|finalwire|cpuid|ocbase|hwinfo|realix|techpowerup|hard disk sentinel"))return "Диагностика ПК";
+  if(Has(value,"jetbrains|mobatek|teamviewer|anydesk|termius|visual studio code"))return "Работа";
+  if(Has(value,"mozilla firefox|google chrome|microsoft edge|brave browser|vivaldi"))return "Браузеры";
+  if(Has(value,"steam://rungameid/|steam://run/|com.epicgames.launcher://apps/|--launch-game"))return "Игры";
+  if(Has(value,"minecraft|multimc|prism launcher"))return "Minecraft";
+  return null;
+ }
+ static void Explain(Entry e,Settings s,Dictionary<string,string[]> learned){
+  var manual=s.Assigned.Any(a=>Data.CI.Equals(a.Path,e.PathName)&&!String.IsNullOrWhiteSpace(a.Group));
+  string basic=e.Category,meta=null,place=null,args=null;
+  var alternatives=new List<string>();
+  string[] past=null;
+  if(learned.Count>0){string key=e.Match;if(key!=null)learned.TryGetValue(key,out past);}
+  bool app=!e.Broken&&(e.Target??"").EndsWith(".exe",StringComparison.OrdinalIgnoreCase);
+  if(app){
+   args=Evidence(e.Args??"");
+   meta=Evidence(Metadata(e));
+   place=Evidence(e.Target);
+  }
+  bool weak=basic=="Разобрать"||basic=="Программы"||basic=="Инструменты"||basic=="Файлы";
+  string hint=args??meta??place;
+  string confidence=manual?"Ваш выбор":weak?"Низкая":"Высокая";
+  if(!manual&&past!=null&&past.Length==1){
+   e.Category=past[0];confidence="По вашему выбору";e.Reason="Совпадают цель и параметры запуска ранее назначенного ярлыка.";
+  }else if(!manual&&hint!=null&&(weak||(args=="Игры"&&basic=="Лаунчеры"))){
+   e.Category=hint;confidence=args!=null?"Высокая":"Средняя";
+   e.Reason=args!=null?"Параметры запуска":meta!=null?"Издатель и описание программы":"Каталог установки";
+  }
+  if(past!=null)alternatives.AddRange(past);
+  alternatives.AddRange(new[]{basic,args,meta,place});
+  if(basic=="Minecraft")alternatives.AddRange(new[]{"Игры","Сеть"});
+  if(basic=="Команды"||basic=="1С")alternatives.Add("Работа");
+  if(basic=="Музыка")alternatives.Add("Мультимедиа");
+  if(basic=="Лаунчеры")alternatives.Add("Игры");
+  if(weak)alternatives.AddRange(new[]{"Работа","Инструменты","Документы"});
+  e.Review=!manual&&(past==null||past.Length!=1)&&(weak||past!=null||new[]{args,meta,place}.Any(g=>g!=null&&g!=e.Category));
+  if(e.Review&&confidence=="Высокая")confidence="Средняя";
+  e.Suggestions=alternatives.Where(g=>!String.IsNullOrEmpty(g)&&g!=e.Category&&g!="Разобрать").Distinct().Take(3).ToArray();
+  e.Family=Family(e,e.Name+" "+e.Target+" "+e.Metadata);
+  e.Confidence=confidence;
+  e.Reason=confidence+(e.Family.Length>0?"  ·  "+e.Family:"")+"\n"+e.Reason;
+ }
  public static void Classify(IEnumerable<Entry> rows,Settings s,bool smart){
   var tools=smart?LocalTools():null;
+  var learned=smart?s.Assigned.Where(a=>!String.IsNullOrEmpty(a.Match)&&!String.IsNullOrWhiteSpace(a.Group)).GroupBy(a=>a.Match).ToDictionary(g=>g.Key,g=>g.Select(a=>a.Group).Distinct().ToArray()):null;
   foreach(var e in rows){
    if(e.Ordinary==null)e.Ordinary=e.Category;
-   e.Reason=null;e.Category=smart?Group(e,s,tools):e.Ordinary;
+   e.Review=false;e.Reason=e.Confidence=e.Family=null;e.Category=smart?Group(e,s,tools):e.Ordinary;
+   if(smart)Explain(e,s,learned);
+  }
+ }
+ public static int Cluster(Entry e){
+  switch(e.Family){
+   case "Студии и редакторы":case "Подключения":case "Тесты и мониторинг":return 0;
+   case "Плагины":case "Диски":case "Разработка":return 1;
+   case "Библиотеки звуков":case "Частоты и охлаждение":return 2;
+   default:return 3;
   }
  }
  public static int Rank(Entry e){
@@ -208,7 +297,7 @@ partial class GridLayout {
    int px=x0+i*Step.X,py=y0+j*Step.Y;
    fixedCells[i,j]=occupied.Any(p=>Math.Abs(p.X-px)<Step.X&&Math.Abs(p.Y-py)<Step.Y);
   }
-  var groups=rows.GroupBy(e=>e.Category).Select(g=>new Block{Name=g.Key,Items=g.OrderBy(Smart.Rank).ThenBy(e=>e.Name).ToList(),Priority=Smart.Priority(g.Key)}).OrderBy(b=>b.Priority).ThenBy(b=>b.Name).ToList();
+  var groups=rows.GroupBy(e=>e.Category).Select(g=>new Block{Name=g.Key,Items=g.OrderBy(Smart.Cluster).ThenBy(Smart.Rank).ThenBy(e=>e.Name).ToList(),Priority=Smart.Priority(g.Key)}).OrderBy(b=>b.Priority).ThenBy(b=>b.Name).ToList();
   var order=variant>=9?groups:groups.OrderByDescending(b=>b.Size).ThenBy(b=>b.Priority).ToList();
   for(int clearance=Math.Min(2,Math.Max(0,gap));clearance>=0;clearance--){
    var busy=(bool[,])fixedCells.Clone();var result=new Dictionary<Entry,XY>();
