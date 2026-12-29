@@ -116,7 +116,7 @@
  <Button Name="Favourites" Content="★   Избранное" Foreground="{DynamicResource Link}" Margin="0,0,0,6" Padding="10,0" Height="29" ToolTip="Открыть только избранные ярлыки"/>
  <Button Name="Profiles" Content="Мои профили" HorizontalAlignment="Stretch" Margin="0,0,0,6" Padding="10,0" Height="29" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderThickness="0"/>
  <TextBlock Name="WatchStatus" Style="{StaticResource Small}" Foreground="{DynamicResource Link}" Margin="0,0,0,15"/>
- <TextBlock Text="ПОЛКА   /   2.0.0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
+ <TextBlock Text="ПОЛКА   /   2.1.0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
  <StackPanel>
  <TextBlock Text="ОРГАНИЗАЦИЯ" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" FontSize="11" Margin="12,0,0,10"/>
  <StackPanel Name="Menu"/>
@@ -177,6 +177,13 @@
  <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
  <Grid><TextBlock Name="Hint" Text="Фильтр" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Faint}" IsHitTestVisible="False"/><TextBox Name="Search" Background="Transparent" BorderThickness="0" ToolTip="Фильтр по имени, категории или пути"/></Grid></DockPanel></Border>
  </Grid>
+ <DockPanel Name="MenuBar" Margin="0,9,0,0" Visibility="Collapsed">
+ <Button Name="MenuSettings" DockPanel.Dock="Right" Content="Параметры" ToolTip="Названия, обслуживание и общие ярлыки" Height="32" Padding="10,0"/>
+ <Button Name="MenuEdit" DockPanel.Dock="Right" Content="В папку…" ToolTip="Назначить свою тему или защитить папку" Height="32" Margin="0,0,6,0" Padding="10,0"/>
+ <Button Name="MenuCatalog" DockPanel.Dock="Right" Content="Каталог" ToolTip="Смотреть по темам без перемещения" Height="32" Margin="0,0,6,0" Padding="10,0"/>
+ <Button Name="MenuSelect" DockPanel.Dock="Right" Content="Рекомендованные" ToolTip="Отметить уверенные совпадения без повторов и служебных ярлыков" Height="32" Margin="0,0,6,0" Padding="10,0"/>
+ <TextBlock Name="MenuHint" TextWrapping="Wrap" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+ </DockPanel>
  <Grid Name="SmartBar" Margin="0,10,0,0" Visibility="Collapsed">
  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
  <ComboBox Name="Space" Width="149" ToolTip="Желаемый зазор между блоками"/>
@@ -203,7 +210,7 @@
  <TextBlock Text="{Binding ContextLabel}" Foreground="{DynamicResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis">
  <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding ContextLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
  </TextBlock></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
- <DataGridTextColumn Header="Создан" Binding="{Binding DateText}" Width="99" ElementStyle="{StaticResource Clip}"/>
+ <DataGridTextColumn Header="Создан" Binding="{Binding CurrentFolder}" Width="99" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width=".9*" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Новое место" Binding="{Binding Plan}" Width="1.2*" ElementStyle="{StaticResource Clip}"/>
  </DataGrid.Columns></DataGrid>
@@ -250,6 +257,7 @@
  <Border Height="1" Background="{DynamicResource Edge}" Margin="0,19,0,16"/>
  <DockPanel Margin="0,0,0,8">
   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+   <Button Name="License" Content="MIT" ToolTip="Лицензия MIT" Padding="10,0" Margin="0,0,6,0"/>
    <Button Name="CheckUpdates" Content="Проверить" ToolTip="Проверить обновления на GitHub" Padding="13,0"/>
    <Button Name="GetUpdate" Visibility="Collapsed" Style="{StaticResource Primary}" Margin="8,0,0,0" Height="38" Padding="13,0"/>
   </StackPanel>

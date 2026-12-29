@@ -44,6 +44,7 @@ public class Workspace {
  }
 }
 public class Settings {
+ public MenuPrefs Menu=new MenuPrefs();
  public List<Favourite> Favourites=new List<Favourite>();
  public List<string> GroupNames=new List<string>(),PinnedIcons=new List<string>();
  public string TargetDisplay;
@@ -70,7 +71,7 @@ public class Settings {
  "\r\nУтилиты = aida64, crystaldiskinfo, diskgenius, afterburner, logitech g hub, amneziavpn, radmin vpn, 7-zip, winrar, totalcmd, nvidia, cpu-z, gpu-z, hwinfo, rufus, powertoys, anydesk, teamviewer, windirstat, everything, putty";
  public string Exclude="";
 }
-public class Entry:INotifyPropertyChanged {
+public partial class Entry:INotifyPropertyChanged {
  public string PathName{get;set;} public string Name{get;set;} public string Target{get;set;} public string Args{get;set;}
  public string Family,Confidence,Metadata;
  public string[] Suggestions=new string[0];
@@ -124,7 +125,7 @@ public class Entry:INotifyPropertyChanged {
  public event PropertyChangedEventHandler PropertyChanged;
  void Notify(string n){if(PropertyChanged!=null)PropertyChanged(this,new PropertyChangedEventArgs(n));}
 }
-public class Change { public string From,To,Hash; public XY Before,After; public bool Done; }
+public class Change { public bool StartMove; public string From,To,Hash; public XY Before,After; public bool Done; }
 public class Batch { public bool EditsApplied; public List<EditRecord> Edits=new List<EditRecord>(); public string Title; public DateTime Time=DateTime.Now; public List<Change> Items=new List<Change>(); public List<string> Folders=new List<string>(); public string Kind;
  [XmlIgnore] public string FileName;
  public string Label {get{return Time.ToString("dd.MM.yyyy   HH:mm:ss")+"     •     "+Title+"     ("+(Kind=="edit"?Edits.Count(e=>e.OldGroup!=e.NewGroup):Items.Count(x=>x.Done))+")";}}

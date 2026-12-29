@@ -181,10 +181,44 @@ class Test{
    }
   }
  }
- static void Render(App a,string name){
-  a.w.UpdateLayout();var b=new RenderTargetBitmap((int)a.w.ActualWidth,(int)a.w.ActualHeight,96,96,PixelFormats.Pbgra32);
-  b.Render(a.w);var p=new PngBitmapEncoder();p.Frames.Add(BitmapFrame.Create(b));
+ static void Render(App a,string name){RenderWindow(a.w,name);}
+ static void RenderWindow(Window window,string name){
+  window.UpdateLayout();var b=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+  b.Render(window);var p=new PngBitmapEncoder();p.Frames.Add(BitmapFrame.Create(b));
   using(var f=File.Create(Path.Combine(tmp,name+".png")))p.Save(f);
+ }
+ static void MenuTest(App a){
+  var table=(DataGrid)a.w.FindName("Table");
+  var mode=(ComboBox)a.w.FindName("Mode");
+  var scope=(ComboBox)a.w.FindName("Sort");
+  var filter=(ComboBox)a.w.FindName("Filter");
+  Ensure(mode.Items.Count==10&&scope.Items.Count==3,"Start schemes and scope");
+  mode.SelectedIndex=7;scope.SelectedIndex=1;
+  Ensure(table.Items.Cast<Entry>().Any(e=>e.Allowed)&&table.Items.Cast<Entry>().All(e=>!e.Allowed||e.MenuSource=="В корне"),"Start root selection");
+  mode.SelectedIndex=0;scope.SelectedIndex=0;filter.SelectedIndex=7;
+  Ensure(table.Items.Count>0&&table.Items.Cast<Entry>().All(e=>e.Common&&!e.Allowed),"Start shared filter");
+  filter.SelectedIndex=0;
+  foreach(var name in new[]{"MenuSettings","MenuEdit","MenuCatalog","Apply"}){
+   table.SelectedItem=table.Items[0];
+   bool opened=false,toggled=false;
+   a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+    foreach(Window box in a.w.OwnedWindows){
+     try{
+      opened=box.IsVisible;
+      if(name=="Apply"){
+       RenderWindow(box,"menu-plan");
+       var button=NamedButton(box,"Снять всю папку");
+       if(button!=null){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));toggled=NamedButton(box,"Отметить всю папку")!=null;}
+      }
+      if(name=="MenuCatalog")RenderWindow(box,"menu-catalog");
+     }finally{box.DialogResult=false;}
+     break;
+    }
+   }));
+   ((Button)a.w.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Ensure(opened&&(name!="Apply"||toggled),"Start dialog and cancel "+name);
+  }
+  table.SelectedItem=null;
  }
  static void ThemeTest(App app){
   var old=Path.Combine(tmp,"old.xml");
@@ -236,13 +270,17 @@ class Test{
  [STAThread] public static int Main(){
   try{
    Engine();WatchTest();LayoutTest();BoardTest();
+   var studio=Directory.CreateDirectory(Path.Combine(Data.Start,"Audio Suite")).FullName;
+   foreach(var title in new[]{"FL Studio","Waves Central","Help","AIDA64","WizTree","Minecraft","Termius","Zoom","Blender","Steam","Firefox","Discord","OCCT","Spotify","Photoshop","Excel"})
+    WriteUrl(Path.Combine(new[]{"FL Studio","Waves Central","Help"}.Contains(title)?studio:Data.Start,title+".url"),"https://example.org/"+Uri.EscapeDataString(title));
+   WriteUrl(Path.Combine(Data.AllStart,"Vivaldi.url"),"https://example.org/browser");
    var app=new Application();var a=new App{testing=true};a.Init();
    a.w.Left=-9000;a.w.Top=-9000;a.w.WindowStartupLocation=WindowStartupLocation.Manual;a.w.ShowInTaskbar=false;
    int id=0;
    a.Ready=delegate{
     a.w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
      if(id==0){
-      foreach(string name in new[]{"Profiles","Health","Favourites"}){
+      foreach(string name in new[]{"Profiles","Health","Favourites","License"}){
        bool displayed=false;
        a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
         foreach(Window dialog in a.w.OwnedWindows){displayed=dialog.IsVisible;dialog.DialogResult=false;break;}
@@ -280,6 +318,7 @@ class Test{
 
      }
      a.w.UpdateLayout();
+     if(id==1)MenuTest(a);
      Render(a,"page"+id);
      if(++id<4){a.w.Width=990;a.w.Height=660;a.Navigate(id);}else{a.Navigate(5);ThemeTest(a);Render(a,"settings");a.w.Close();}
     }));

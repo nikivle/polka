@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 2.1.0
+
+- Start menu organizer with ten folder schemes, a read-only catalog, previews, remembered choices, protected folders and undo. MIT license included in the application and sources.
+- Меню «Пуск» получило десять схем сортировки, каталог, план по папкам, запоминание назначений, защиту папок и отмену. Лицензия MIT доступна в программе и исходниках.
+
 ## 2.0.0
 
 - Polka 2.0 brings smart subgroups, a layout editor, named desktops, display preferences, diagnostics and favourites together. Local shortcut matching and preview rendering use indexed lookups.

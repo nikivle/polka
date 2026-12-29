@@ -98,6 +98,102 @@ class Extra{
   Smart.Classify(E(plugin),s,false);
   C(!plugin.Review&&plugin.Category=="Программы"&&plugin.Reason==null,"ordinary mode unaffected");
  }
+ static void StartChecks(){
+  using(var r=new StreamReader(typeof(Extra).Assembly.GetManifestResourceStream("LICENSE"))){
+   string notice=r.ReadToEnd().Replace("\r\n","\n");
+   using(var sha=System.Security.Cryptography.SHA256.Create())
+    C(Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(notice)))=="shSjK1oGzT4tsFNtRaHcFoAo1X9LrizNJ8K8Lq+qlHs=","complete embedded MIT license");
+   if(File.Exists("Polka.exe")){
+    var binary=System.Reflection.Assembly.Load(File.ReadAllBytes("Polka.exe"));
+    using(var embedded=new StreamReader(binary.GetManifestResourceStream("LICENSE")))
+     C(embedded.ReadToEnd().Replace("\r\n","\n")==notice,"application ships the same license");
+   }
+  }
+  string user=Data.Start,common=Data.AllStart;
+  try{
+   Data.Start=D("Programs");Data.AllStart=D("PublicPrograms");
+   var cfg=new Settings{AutoStart=true};
+   var p=cfg.Menu;
+   string suite=D(@"Programs\Audio Suite"),plugins=D(@"Programs\Audio Suite\Plugins");
+   var native=Path.Combine(Data.Start,"Text editor.lnk");
+   var editor=Path.Combine(Environment.SystemDirectory,"notepad.exe");
+   var linkBatch=Actions.Plan(E(new Entry{PathName=editor,Destination=native}),"create","Native shortcut");
+   C(!Actions.Run(linkBatch,false).Any()&&File.Exists(native),"Start create native shortcut");
+   var studio=U(suite,"FL Studio","studio");var help=U(suite,"Help","guide");
+   var waves=U(plugins,"Waves Central","waves");
+   var game=U(Data.Start,"Minecraft","play");
+   var disk=U(Data.Start,"OCCT","test");
+   var copy=U(Data.AllStart,"Stress","test");
+   var other=U(D(@"Programs\Second"),"Minecraft","other");
+   var startup=U(D(@"Programs\Startup"),"Steam","boot");
+   var system=U(D(@"PublicPrograms\Administrative Tools"),"Diagnostics","tools");
+   var del=U(Data.Start,"Uninstall","remove");
+   var missing=F(Data.Start,"No target.url");
+   var hidden=U(Data.Start,"Hidden","hidden");
+   File.SetAttributes(hidden,FileAttributes.Hidden);
+   List<Entry> list;
+   using(var scan=new Scanner(cfg,CancellationToken.None))list=scan.Scan(1,"","",true);
+   StartMenu.Inventory(list,cfg,CancellationToken.None);
+   Func<string,Entry> row=path=>list.Single(e=>e.PathName==path);
+   Action classify=()=>StartMenu.Classify(list,p,false);
+   classify();
+   var a=row(studio);var b=row(game);var c=row(other);
+   var executable=row(native);
+   C(!String.IsNullOrWhiteSpace(executable.Publisher)&&!String.IsNullOrWhiteSpace(executable.Product),"Start local executable metadata");
+   p.Scheme=3;classify();
+   StartMenu.Plan(E(executable));
+   var nativeMove=StartMenu.BatchFor(E(executable));
+   C(executable.Category==executable.Publisher&&!Actions.Run(nativeMove,false).Any()&&File.Exists(executable.Destination),"Start move native shortcut by publisher");
+   C(!Actions.Run(Actions.History().First(),true).Any()&&File.Exists(native)&&Actions.Digest(native)==executable.MenuHash,"Start native undo retains original shortcut");
+   p.Scheme=0;classify();
+   p.MergeSingles=true;classify();
+   C(row(disk).Category=="Система и уход за ПК"&&a.Category=="Музыка","Start combine small themes, preserve larger families");
+   p.MergeSingles=false;classify();
+   C(a.Category=="Музыка"&&row(waves).Category==a.Category,"Start audio family across nested folders");
+   C(!row(startup).Allowed&&!row(system).Allowed&&!row(copy).Allowed&&!row(missing).Allowed&&!list.Any(e=>e.PathName==hidden&&e.Allowed),"Start protects system, startup, shared and missing targets");
+   C(row(disk).ExtraCopy&&row(disk).Review,"Start duplicate across roots");
+   C(row(help).Helper&&row(del).Review&&row(help).Category==row(del).Category,"Start service links separate");
+   p.Helpers=1;classify();C(row(help).Category==a.Category,"Start associate help with parent product");
+   p.Helpers=2;classify();C(!row(del).Allowed,"Start ignore support shortcuts");
+   p.Helpers=0;StartMenu.Classify(list,p,true);
+   C(row(copy).Allowed&&!row(system).Allowed&&!row(startup).Allowed,"Start shared opt-in does not unlock system folders");
+   p.Keep.Add(suite);classify();C(!a.Allowed&&!row(waves).Allowed,"Start manual subtree protection");p.Keep.Clear();
+   p.Scope=1;classify();C(!a.Allowed&&b.Allowed,"Start root scope");
+   p.Scope=2;classify();C(!a.Allowed&&b.Allowed,"Start managed scope");p.Scope=0;
+   a.Publisher="Audio Company";a.Product="Audio Suite";
+   var expected=new[]{"Музыка","Медиа и творчество","Музыка · ","Audio Company","Audio Suite",a.Ordinary,"F",a.When.ToString("yyyy"),a.When.ToString("yyyy-MM"),"Сайты"};
+   for(int i=0;i<expected.Length;i++){
+    p.Scheme=i;classify();
+    C(i==2?a.Category.StartsWith(expected[i]):a.Category==expected[i],"Start scheme "+i+" "+a.Category);
+   }
+   p.Scheme=0;p.Names=2;classify();C(a.MenuFolder=="03 · Музыка","Start section numbers");
+   p.Names=1;classify();C(a.MenuFolder=="Музыка","Start plain folder names");
+   p.Names=0;p.Choices.Add(new Assignment{Path=StartMenu.Id(a),Group="Studio"});classify();
+   C(a.MenuFolder=="Полка · Studio"&&!a.Review&&b.Category==c.Category,"Start remember target override");
+   C(!StartMenu.Valid("..")&&!StartMenu.Valid("NUL")&&!StartMenu.Valid("Startup")&&!StartMenu.Valid(@"item\name")&&!StartMenu.Valid("com1.txt"),"Start reject unsafe folder names");
+   U(Directory.CreateDirectory(Path.Combine(Data.AllStart,b.MenuFolder)).FullName,"Minecraft","existing");
+   var selected=E(a,b,c);
+   StartMenu.Plan(selected);
+   C(b.Destination!=c.Destination&&new[]{b,c}.All(e=>e.Destination.Contains(" (")),"Start avoids personal and shared collisions");
+   var batch=StartMenu.BatchFor(selected);
+   C(!Actions.Run(batch,false).Any()&&selected.All(e=>File.Exists(e.Destination)&&!File.Exists(e.PathName)),"Start apply multiple folders");
+   using(var scan=new Scanner(cfg,CancellationToken.None)){
+    var current=scan.Scan(1,"","",true);
+    StartMenu.Inventory(current,cfg,CancellationToken.None);StartMenu.Classify(current,p,false);
+    C(current.Single(e=>e.PathName==a.Destination).Status=="На месте","Start assignment stable after moving");
+   }
+   var original=File.ReadAllBytes(a.Destination);
+   File.AppendAllText(a.Destination,"changed");
+   C(Actions.Run(Actions.History().First(),true).Count==1&&File.Exists(a.Destination)&&File.Exists(game)&&File.Exists(other),"Start partial undo protects edits");
+   File.WriteAllBytes(a.Destination,original);
+   C(!Actions.Run(Actions.History().First(),true).Any()&&File.Exists(studio),"Start retry undo");
+   File.AppendAllText(studio,"changed");
+   bool stale=false;try{StartMenu.BatchFor(selected);}catch(IOException){stale=true;}
+   C(stale&&File.Exists(studio),"Start stale plan rejected");
+   p.Scheme=7;var watch=Watcher.Plan(new[]{game,startup,del,copy},cfg);
+   C(watch.Count==1&&watch[0].Destination.Contains(b.When.ToString("yyyy")),"Start watcher follows scheme and excludes support, startup and shared");
+  }finally{Data.Start=user;Data.AllStart=common;}
+ }
  static void Checks(){
  root=Droot();Data.Desktop=D("desk");Data.Shared=D("shared");Data.Start=D("menu");Data.AllStart=D("common");Data.Home=D("storage");
  var s=new Settings();using(var sc=new Scanner(s,CancellationToken.None)){
@@ -182,6 +278,7 @@ class Extra{
  var x=XDocument.Parse(Actions.Export(paths,mode));C(x.Descendants().Attributes("DesktopApplicationLinkPath").Select(a=>a.Value).SequenceEqual(expected)&&(mode==0||x.Descendants().Count(e=>e.Name.LocalName=="Group")==3),"XML order portable and escapes "+mode);}
  var pins=new JavaScriptSerializer().Deserialize<Dictionary<string,List<Dictionary<string,string>>>>(Actions.Export(paths,1));
  C(pins["pinnedList"].Select(x=>x["desktopAppLink"]).SequenceEqual(expected),"JSON order portable and escapes");
+ StartChecks();
  }
  static string Droot(){return Directory.CreateDirectory(Path.Combine("test-data",Guid.NewGuid().ToString("N"))).FullName;}
  [STAThread] static int Main(){Console.OutputEncoding=Encoding.UTF8;Checks();Console.WriteLine("OK="+ok+" FAIL="+fail);return fail>0?1:0;}

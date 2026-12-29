@@ -2,7 +2,7 @@
 
 # Polka · Полка
 
-[Русский](README.ru.md) · [Changelog](CHANGELOG.md) · [@nikivle](https://github.com/nikivle)
+[Русский](README.ru.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [@nikivle](https://github.com/nikivle)
 
 [![Windows build and release](https://github.com/nikivle/polka/actions/workflows/windows.yml/badge.svg)](https://github.com/nikivle/polka/actions/workflows/windows.yml) [![Latest version](https://img.shields.io/github/v/release/nikivle/polka)](https://github.com/nikivle/polka/releases/latest)
 
@@ -24,6 +24,12 @@ Windows 10 and 11 · .NET Framework 4.8 · Russian interface · No installer. Th
 3. Click **Применить** to accept, or **Назад** to discard the preview. Use **История** to restore saved positions.
 
 Smart layouts move icons on the selected displays. Classification uses local rules and remembers manual corrections. Separate folder and auto-sort modes can move personal shortcuts into folders. Automatic sorting starts disabled. Start and taskbar layouts are exported for use with Windows policies.
+
+## Organize the Start menu
+
+Open **Меню «Пуск»** and choose one of ten schemes, including tasks, product suites, publishers, custom rules or dates. Browse the filtered catalog without moving files. Assign your own folders, protect subfolders and review support links separately. Open the plan to exclude individual shortcuts or entire groups before moving them. Use History to undo.
+
+This mode moves .lnk and .url files in the Windows apps list. Shared shortcuts require administrator rights and explicit opt-in. Startup and standard system folders are protected. Check existing pins after moving a shortcut.
 
 ## Make the desktop your own
 

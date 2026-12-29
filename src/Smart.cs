@@ -113,7 +113,7 @@ static class Smart {
   return new string[0];
  }
  // Read only local, fixed-drive version resources. Cache per scan, never start the file.
- static readonly Dictionary<string,string> cache=new Dictionary<string,string>(Data.CI);
+ static readonly Dictionary<string,string[]> cache=new Dictionary<string,string[]>(Data.CI);
  internal static string Metadata(Entry e){
   if(e.Metadata!=null)return e.Metadata;
   e.Metadata="";
@@ -122,10 +122,13 @@ static class Smart {
   try{
    if(new DriveInfo(path.Substring(0,1)).DriveType!=DriveType.Fixed||!File.Exists(path))return "";
    string key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;
-   string value;lock(cache)if(cache.TryGetValue(key,out value))return e.Metadata=value;
+   string[] value;lock(cache)if(cache.TryGetValue(key,out value)){
+    e.Publisher=value[1];e.Product=value[2];return e.Metadata=value[0];
+   }
    var v=System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
    e.Metadata=String.Join(" ",new[]{v.CompanyName,v.ProductName,v.FileDescription,v.OriginalFilename}).Trim();
-   lock(cache){if(cache.Count>=512)cache.Clear();cache[key]=e.Metadata;}
+   e.Publisher=v.CompanyName;e.Product=v.ProductName;
+   lock(cache){if(cache.Count>=512)cache.Clear();cache[key]=new[]{e.Metadata,e.Publisher,e.Product};}
   }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}
   return e.Metadata;
  }

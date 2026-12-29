@@ -5,7 +5,7 @@ set "fx=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319"
 if not exist "%fx%\csc.exe" set "fx=%SystemRoot%\Microsoft.NET\Framework\v4.0.30319"
 set "refs=/r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll"
 set "wpf=/r:%fx%\WPF\WindowsBase.dll /r:%fx%\WPF\PresentationCore.dll /r:%fx%\WPF\PresentationFramework.dll"
-set "src=App.cs Theme.cs Update.cs Actions.cs Core.cs Watcher.cs Layout.cs Preview.cs Smart.cs Board.cs Frames.cs Editor.cs Overlay.cs"
+set "src=App.cs Theme.cs Update.cs Actions.cs Core.cs StartMenu.cs StartPanel.cs Watcher.cs Layout.cs Preview.cs Smart.cs Board.cs Frames.cs Editor.cs Overlay.cs"
 if /i "%~1"=="ci" (
  call :compile UpdateTests Shell.cs
  if not errorlevel 0 exit /b 2
@@ -48,5 +48,5 @@ if errorlevel 1 set "rc=1"
 echo Check summary lines and FAIL entries. Exit code %rc%.
 exit /b %rc%
 :compile
-"%fx%\csc.exe" /nologo /win32manifest:Polka.manifest %refs% %wpf% /resource:Main.xaml,Main.xaml /resource:Appearance.xaml,Appearance.xaml /target:exe /main:%1 /out:%1.exe %1.cs %src% %2
+"%fx%\csc.exe" /nologo /win32manifest:Polka.manifest %refs% %wpf% /resource:..\LICENSE,LICENSE /resource:Main.xaml,Main.xaml /resource:Appearance.xaml,Appearance.xaml /target:exe /main:%1 /out:%1.exe %1.cs %src% %2
 exit /b %errorlevel%

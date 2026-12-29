@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -36,7 +36,7 @@ partial class App {
   var box=C(key); box.ItemsSource=values.Split('|');box.SelectedIndex=Math.Max(0,Math.Min(which,box.Items.Count-1));
  }
  string[] names={"Рабочий стол","Меню «Пуск»","Поиск на ПК","Закрепления","История","Настройки"};
- string[] labels={"Объедините программы, файлы и папки по задачам.","Распределите личные ярлыки списка «Все приложения» по папкам.","Найдите программы и файлы, для которых ещё нет ярлыков.","Соберите макет из ярлыков «Пуска». Применение через политики Windows.","Верните прежнее расположение или отмените создание ярлыков.","Выберите оформление, настройте поиск и правила сортировки."};
+ string[] labels={"Объедините программы, файлы и папки по задачам.","Соберите ярлыки «Все приложения» по задачам и пакетам.","Найдите программы и файлы, для которых ещё нет ярлыков.","Соберите макет из ярлыков «Пуска». Применение через политики Windows.","Верните прежнее расположение или отмените создание ярлыков.","Выберите оформление, настройте поиск и правила сортировки."};
  string[] icons={"\uE7F4","\uE80A","\uE721","\uE718","\uE81C","\uE713"};
  Button[] nav=new Button[6];
  TextBlock[] digits=new TextBlock[3],captions=new TextBlock[3];
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 2.0.0 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 2.1.0 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -137,7 +137,7 @@ partial class App {
    captions[i]=new TextBlock{Foreground=BrushOf("#F2F5FF"),FontSize=13,TextTrimming=TextTrimming.CharacterEllipsis};
    line.Children.Add(digits[i]);line.Children.Add(captions[i]);
    var b=new Button{Content=line,Background=Brushes.Transparent,BorderBrush=BrushOf("#3DFFFFFF"),BorderThickness=new Thickness(i==0?0:1,0,0,0),Padding=new Thickness(20,0,0,0),Height=61,HorizontalContentAlignment=HorizontalAlignment.Left,FontWeight=FontWeights.Normal};
-   b.Click+=delegate{C("Filter").SelectedIndex=page==2?id:id==0?0:id==1?(Intelligent?7:2):1;};
+   b.Click+=delegate{C("Filter").SelectedIndex=page==1?id:page==2?id:id==0?0:id==1?(Intelligent?7:2):1;};
    Get<System.Windows.Controls.Primitives.UniformGrid>("Stats").Children.Add(b);
   }
   K("Blocks").IsChecked=s.Blocks;K("Blocks").Click+=delegate{s.Blocks=K("Blocks").IsChecked==true;Persist();Replan();};
@@ -163,6 +163,15 @@ partial class App {
   TBox("Query").KeyDown+=(o,e)=>{if(e.Key==Key.Enter&&!busy)Scan();};
   B("Browse").Click+=delegate{Browse();SearchHint();ResetSearch();};
   B("Find").Click+=delegate{Scan();};
+  B("License").Click+=delegate{
+   using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("LICENSE"))){
+    var box=new Window{Owner=w,Title="Лицензия MIT",WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=620,Height=Math.Min(SystemParameters.WorkArea.Height,590),FontFamily=w.FontFamily};
+    Theme.Dialog(box,w,"Surface");
+    var text=new TextBox{IsReadOnly=true,Text=reader.ReadToEnd(),TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(16),FontSize=14};
+    box.Content=text;box.ShowDialog();
+   }
+  };
+  InitMenu();
   B("Displays").Click+=delegate{if(!busy&&page==0)ChooseDisplay();};
   B("Favourites").Click+=delegate{if(!busy)FavouritePanel();};
   B("Health").Click+=delegate{if(!busy&&page==0)Diagnose();};
@@ -179,19 +188,20 @@ partial class App {
    TBox("Details").Text=b==null?"Здесь появятся изменения после первой операции.":Describe(b,true);
   };
   C("Mode").SelectionChanged+=delegate{if(!quiet){
+    if(page==1){ChangeMenu();return;}
     if(page==0){s.Mode=C("Mode").SelectedIndex;C("Filter").SelectedIndex=0;}
     if(page==0||page==1)Defaults();else Replan();
     Persist();
   }};
-  C("Sort").SelectionChanged+=delegate{if(!quiet){s.Sort=C("Sort").SelectedIndex;Persist();Render();}};
+  C("Sort").SelectionChanged+=delegate{if(!quiet){if(page==1){ChangeMenu();return;}s.Sort=C("Sort").SelectedIndex;Persist();Render();}};
   C("Filter").SelectionChanged+=delegate{if(!quiet)Render();};
   TBox("Search").TextChanged+=delegate{if(!quiet)Render();};
-  B("Reverse").Click+=delegate{if(Intelligent){C("Preset").SelectedIndex=(s.Variant+1)%Smart.Presets.Length;return;}s.Reverse=!s.Reverse;Persist();Render();};
+  B("Reverse").Click+=delegate{if(page==1){s.Menu.Reverse=!s.Menu.Reverse;Persist();Render();return;}if(Intelligent){C("Preset").SelectedIndex=(s.Variant+1)%Smart.Presets.Length;return;}s.Reverse=!s.Reverse;Persist();Render();};
   all.Click+=delegate{bulk=true;foreach(var row in shown)row.Check=row.Allowed&&all.IsChecked==true;bulk=false;Replan();};
   B("Apply").Click+=delegate{Apply();};
   B("Reveal").Click+=delegate{Reveal();};
-  table.SelectionChanged+=delegate{var item=table.SelectedItem as Entry;B("Assign").IsEnabled=item!=null;B("Reveal").IsEnabled=item!=null&&!item.PathName.StartsWith("::Shell:");};
-  table.MouseDoubleClick+=(o,e)=>{if(ItemsControl.ContainerFromElement(table,e.OriginalSource as DependencyObject) is DataGridRow)Reveal();};
+  table.SelectionChanged+=delegate{var item=table.SelectedItem as Entry;B("MenuEdit").IsEnabled=item!=null;B("Assign").IsEnabled=item!=null;B("Reveal").IsEnabled=item!=null&&!item.PathName.StartsWith("::Shell:");};
+  table.MouseDoubleClick+=(o,e)=>{if(ItemsControl.ContainerFromElement(table,e.OriginalSource as DependencyObject) is DataGridRow){if(page==1)MenuEdit();else Reveal();}};
   w.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.F5&&!busy&&page<4)Scan();if(e.Key==Key.Escape&&busy)cts.Cancel();};
   w.Closed+=delegate{if(cts!=null)cts.Cancel();if(monitor!=null)monitor.Dispose();};
   if(!testing){
@@ -351,7 +361,7 @@ partial class App {
  }
  void Persist(){if(!testing)Data.Save(s,Data.Config);}
  void SaveSettings(){
-  var t=new Settings{Favourites=s.Favourites,GroupNames=s.GroupNames,PinnedIcons=s.PinnedIcons,TargetDisplay=s.TargetDisplay,Displays=s.Displays,RestoreProfiles=s.RestoreProfiles,Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
+  var t=new Settings{Menu=s.Menu,Favourites=s.Favourites,GroupNames=s.GroupNames,PinnedIcons=s.PinnedIcons,TargetDisplay=s.TargetDisplay,Displays=s.Displays,RestoreProfiles=s.RestoreProfiles,Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
   try{using(new Scanner(t,CancellationToken.None)){}Data.Save(t,Data.Config);s=t;Monitor();RefreshFrames(true);Alert("Настройки сохранены.");}catch(Exception ex){Alert(ex.Message);}
  }
  public void Navigate(int id){
@@ -359,6 +369,10 @@ partial class App {
   if(id!=4)Get<ListBox>("Logs").ItemsSource=null;
   if(id>=4)ReleaseRows();
   page=id;
+  if(id!=1)shareMenu=false;
+  table.RowHeight=id==1?40:51;
+  Get<Border>("Banner").Height=id==1?82:104;
+  Show("MenuBar",id==1);
   for(int i=0;i<6;i++){
    nav[i].SetResourceReference(Control.BackgroundProperty,i==page?"Tint":"Clear");nav[i].SetResourceReference(Control.ForegroundProperty,i==page?"Link":"Body");
    nav[i].FontWeight=i==page?FontWeights.SemiBold:FontWeights.Normal;
@@ -375,9 +389,12 @@ partial class App {
    B("Restore").IsEnabled=list.SelectedItem!=null;
    if(list.SelectedItem==null)TBox("Details").Text="После первой операции здесь можно будет вернуть изменения.";
   }else{
-   Options("Mode",new[]{"Значки · столбцы|Значки · строки|По папкам|Компактно|Умная раскладка","Создать группы","На рабочий стол","Панель задач|Пуск · Windows 11|Пуск · Windows 10"}[id],id==0?s.Mode:0);
-   C("Mode").IsEnabled=id==0||id==3;
-   Options("Filter",id==2?"Все файлы|Нет ярлыка|Уже есть|Недоступные":id==0?"Все объекты|Повторы|Игры|Недоступные|Личные|Общие|Разобрать|Проверить группы|Избранное":"Все ярлыки|Повторы|Игры|Недоступные|Личные|Общие",id==2?1:0);
+   Options("Mode",new[]{"Значки · столбцы|Значки · строки|По папкам|Компактно|Умная раскладка",String.Join("|",StartMenu.Schemes),"На рабочий стол","Панель задач|Пуск · Windows 11|Пуск · Windows 10"}[id],id==0?s.Mode:id==1?s.Menu.Scheme:0);
+   Options("Sort",id==1?"Все папки|Только корень|Корень и Полка":"По категориям|По алфавиту|По дате|По годам|По расширению|По состоянию",id==1?s.Menu.Scope:s.Sort);
+   C("Mode").ToolTip=id==1?"Схема группировки меню":"Режим";
+   C("Sort").ToolTip=id==1?"Какие папки разрешено разбирать":"Сортировка";
+   C("Mode").IsEnabled=id==0||id==1||id==3;
+   Options("Filter",id==1?"Все ярлыки|Для переноса|На проверку|Служебные|Повторы|Недоступные|Личные|Общие|Без изменений|В корне":id==2?"Все файлы|Нет ярлыка|Уже есть|Недоступные":id==0?"Все объекты|Повторы|Игры|Недоступные|Личные|Общие|Разобрать|Проверить группы|Избранное":"Все ярлыки|Повторы|Игры|Недоступные|Личные|Общие",id==2?1:0);
    TBox("Search").Text="";
    table.Columns[3].Header=s.Date==0?"Создан":"Изменён";
    Show("CompactBar",Compact);Show("SmartBar",Intelligent);Show("Sort",!Intelligent);Show("Preset",Intelligent);if(id==2)SearchHint();
@@ -387,9 +404,9 @@ partial class App {
  }
  void Lock(bool on){
   busy=on;foreach(var b in nav)b.IsEnabled=!on;
-  foreach(string key in new[]{"ScanBox","Table","Mode","Sort","Filter","Reverse","Search","Apply","Stats","SmartBar","Preset","CompactBar","Snap","Undo","Reveal","FrameSwitch","FrameButton"})Get<FrameworkElement>(key).IsEnabled=!on;
+  foreach(string key in new[]{"ScanBox","Table","Mode","Sort","Filter","Reverse","Search","Apply","Stats","MenuBar","SmartBar","Preset","CompactBar","Snap","Undo","Reveal","FrameSwitch","FrameButton"})Get<FrameworkElement>(key).IsEnabled=!on;
   L("RefreshText").Text=on?"Остановить":"Обновить";
-  if(!on){C("Mode").IsEnabled=page==0||page==3;B("Undo").IsEnabled=Actions.History(false).Any();B("Reveal").IsEnabled=false;}
+  if(!on){C("Mode").IsEnabled=page==0||page==1||page==3;B("Undo").IsEnabled=Actions.History(false).Any();B("Reveal").IsEnabled=false;}
  }
  void Scan(){
   if(busy||page>=4)return;
@@ -406,9 +423,10 @@ partial class App {
   int id=page;
   var thread=new Thread(new ThreadStart(delegate{
    List<Entry> result=new List<Entry>();string problem="";
-   try{using(var scan=new Scanner(s,token)){result=scan.Scan(id,dir,query,programs);if(id==0)foreach(var row in result){token.ThrowIfCancellationRequested();Smart.Metadata(row);}skipped=scan.Skip;limited=scan.Limited;}}
+   try{using(var scan=new Scanner(s,token)){result=scan.Scan(id,dir,query,programs);if(id==1)StartMenu.Inventory(result,s,token);if(id==0)foreach(var row in result){token.ThrowIfCancellationRequested();Smart.Metadata(row);}skipped=scan.Skip;limited=scan.Limited;}}
    catch(OperationCanceledException){problem="Поиск остановлен.";}catch(Exception ex){problem=ex.Message;}
    w.Dispatcher.BeginInvoke(new Action(delegate{
+    if(id==1&&problem!="")result.Clear();
     Lock(false);rows=result;scanned=true;scanInfo=problem;viewError="";auto=false;
     if(page==0){
      try{using(var view=new DesktopView()){
@@ -426,6 +444,7 @@ partial class App {
  bool Position{get{return page==0&&C("Mode").SelectedIndex!=2;}}
  void Changed(object o,PropertyChangedEventArgs e){if(e.PropertyName=="Check"&&!bulk)Replan();}
  void Defaults(){
+  if(page==1){bulk=true;try{MenuDefaults();}finally{bulk=false;}Render();return;}
   if(page==0)Smart.Classify(rows,s,Intelligent);
   bulk=true;
   foreach(var e in rows){
@@ -438,6 +457,7 @@ partial class App {
   if(page>3||busy)return;
   string q=TBox("Search").Text.Trim();Show("Hint",q=="");int f=C("Filter").SelectedIndex;
   Show("SmartBar",Intelligent);Show("Preset",Intelligent);Show("Sort",!Intelligent);
+  if(page==1){MenuRender(q,f);return;}
   B("Reverse").Content=Intelligent?"\uE72A":"\uE8CB";
   B("Reverse").SetResourceReference(Control.BackgroundProperty,!Intelligent&&s.Reverse?"Tint":"Surface");
   B("Reverse").ToolTip=Intelligent?"Следующий вариант":s.Reverse?"Вернуть обычный порядок":"Обратный порядок";
@@ -456,6 +476,7 @@ partial class App {
  void Replan(){
   selected=shown.Where(e=>e.Allowed&&e.Check).ToList();
   all.IsChecked=selected.Count>0&&selected.Count==shown.Count(x=>x.Allowed);all.IsEnabled=shown.Any(x=>x.Allowed);
+  if(page==1){MenuReplan();return;}
   table.Columns[2].Header=Intelligent?"Группа":"Категория";
   table.Columns[5].Header=Intelligent?"Столбец, ряд":Position?"Порядок · X × Y":page==3?"Порядок":page==2?"Новый ярлык":"Папка";
   var planned=new HashSet<string>(Data.CI);int i=0;
@@ -479,7 +500,7 @@ partial class App {
   else if(Position)Data.Positions(selected,C("Mode").SelectedIndex);
   L("Count").Text="Выбрано: "+selected.Count+" из "+shown.Count;
   info=Position?(auto?"Отключите «Вид → Упорядочить значки автоматически» на рабочем столе.":viewError!=""?viewError:"Изменятся только места выбранных значков. Файлы останутся на месте."):
-    page==0?"Личные ярлыки попадут в папку «Полка». Общие останутся на месте.":page==1?"Перемещение в «Полка · Категория». Общие и закреплённые элементы не сортируются.":page==2?"Выберите файлы. На рабочем столе появятся ярлыки, оригиналы останутся на месте.":"Порядок в файле совпадёт со списком. Настройки Windows не изменятся.";
+    page==0?"Личные ярлыки попадут в папку «Полка». Общие останутся на месте.":page==2?"Выберите файлы. На рабочем столе появятся ярлыки, оригиналы останутся на месте.":"Порядок в файле совпадёт со списком. Настройки Windows не изменятся.";
   if(Compact&&!auto&&viewError==""){
    info=!fits?"Недостаточно мест на экране. Уменьшите отступ или выберите меньше ярлыков.":s.Sort==0?"Сетка выбранного экрана. Остальные объекты остаются на месте.":"Отступы доступны при сортировке по категориям.";
   }
@@ -529,6 +550,7 @@ partial class App {
   return box.ShowDialog()==true;
  }
  void Apply(){
+  if(page==1){MenuPreview();return;}
   if(page==3){
    int mode=C("Mode").SelectedIndex;bool json=mode==1;
    var file=new SaveFileDialog{FileName=new[]{"Taskbar.xml","Start11.json","Start10.xml"}[mode],Filter=json?"Макет Windows 11|*.json":"Макет Windows|*.xml"};

@@ -52,7 +52,7 @@ static class Actions {
    if((snapshots||batch.Title!="Снимок значков")&&(batch.Kind=="edit"?batch.EditsApplied:batch.Items.Any(x=>x.Done)))yield return batch;
   }
  }
- static string Digest(string path){using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return Convert.ToBase64String(sha.ComputeHash(f));}
+ internal static string Digest(string path){using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return Convert.ToBase64String(sha.ComputeHash(f));}
  static void Save(Batch b){Data.Save(b,b.FileName);}
  static void Folder(string path,Batch b){
   if(!Directory.Exists(path)){
@@ -122,6 +122,7 @@ static class Actions {
    var c=b.Items[index];
    if(undo&&!c.Done)continue;
    try{
+    if(c.StartMove)StartMenu.ValidateMove(c,undo);
     if(!Data.Link(c.To))throw new Exception("Неизвестный тип ярлыка.");
     if(undo){
      if(!File.Exists(c.To)||Digest(c.To)!=c.Hash)throw new Exception("Ярлык изменён или отсутствует.");
