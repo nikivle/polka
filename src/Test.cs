@@ -187,6 +187,23 @@ class Test{
   b.Render(window);var p=new PngBitmapEncoder();p.Frames.Add(BitmapFrame.Create(b));
   using(var f=File.Create(Path.Combine(tmp,name+".png")))p.Save(f);
  }
+ static bool FolderPalette(Window dialog,bool dark){
+  dialog.UpdateLayout();
+  var folders=Find<ListBox>(dialog);
+  if(folders==null||folders.Items.Count<2||folders.SelectedIndex<0)return false;
+  var surface=folders.Background as SolidColorBrush;
+  var label=(TextBlock)folders.Items[folders.SelectedIndex==0?1:0];
+  var text=label.Foreground as SolidColorBrush;
+  if(surface==null||text==null||surface.Color!=((SolidColorBrush)dialog.Background).Color||
+   folders.BorderBrush!=dialog.FindResource("Edge")||text.Color!=((SolidColorBrush)dialog.FindResource("Body")).Color)return false;
+  double ink=Theme.Light(text.Color);
+  if(dark!=(ink>Theme.Light(surface.Color)))return false;
+  foreach(var brush in new[]{surface,(SolidColorBrush)dialog.FindResource("Tint"),(SolidColorBrush)dialog.FindResource("Hover")}){
+   double fill=Theme.Light(brush.Color);
+   if((Math.Max(ink,fill)+.05)/(Math.Min(ink,fill)+.05)<4.5)return false;
+  }
+  return true;
+ }
  static void MenuTest(App a){
   var table=(DataGrid)a.w.FindName("Table");
   var mode=(ComboBox)a.w.FindName("Mode");
@@ -198,26 +215,37 @@ class Test{
   mode.SelectedIndex=0;scope.SelectedIndex=0;filter.SelectedIndex=7;
   Ensure(table.Items.Count>0&&table.Items.Cast<Entry>().All(e=>e.Common&&!e.Allowed),"Start shared filter");
   filter.SelectedIndex=0;
-  foreach(var name in new[]{"MenuSettings","MenuEdit","MenuCatalog","Apply"}){
-   table.SelectedItem=table.Items[0];
-   bool opened=false,toggled=false;
-   a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
-    foreach(Window box in a.w.OwnedWindows){
-     try{
-      opened=box.IsVisible;
-      if(name=="Apply"){
-       RenderWindow(box,"menu-plan");
-       var button=NamedButton(box,"Снять всю папку");
-       if(button!=null){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));toggled=NamedButton(box,"Отметить всю папку")!=null;}
-      }
-      if(name=="MenuCatalog")RenderWindow(box,"menu-catalog");
-     }finally{box.DialogResult=false;}
-     break;
-    }
-   }));
-   ((Button)a.w.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-   Ensure(opened&&(name!="Apply"||toggled),"Start dialog and cancel "+name);
+  var appearance=(ComboBox)a.w.FindName("ThemeMode");
+  int original=appearance.SelectedIndex;
+  foreach(bool dark in new[]{false,true}){
+   appearance.SelectedIndex=dark?2:1;
+   a.w.UpdateLayout();
+   foreach(var name in new[]{"MenuSettings","MenuEdit","MenuCatalog","Apply"}){
+    bool palette=false;
+    table.SelectedItem=table.Items[0];
+    bool opened=false,toggled=false;
+    a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+     foreach(Window box in a.w.OwnedWindows){
+      try{
+       opened=box.IsVisible;
+       if(name=="Apply"||name=="MenuCatalog"){
+        RenderWindow(box,(name=="Apply"?"menu-plan":"menu-catalog")+(dark?"-dark":""));
+        palette=FolderPalette(box,dark);
+       }
+       if(name=="Apply"){
+        var button=NamedButton(box,"Снять всю папку");
+        if(button!=null){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));toggled=NamedButton(box,"Отметить всю папку")!=null;}
+       }
+      }finally{box.DialogResult=false;}
+      break;
+     }
+    }));
+    ((Button)a.w.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Ensure(opened&&(name!="Apply"||toggled),"Start dialog and cancel "+name+" dark="+dark);
+    if(name=="Apply"||name=="MenuCatalog")Ensure(palette,"Start folder list contrast "+name+" dark="+dark);
+   }
   }
+  appearance.SelectedIndex=original;
   table.SelectedItem=null;
  }
  static void ThemeTest(App app){

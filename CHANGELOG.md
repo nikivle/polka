@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 2.1.1
+
+- Fixed the white folder list in dark mode in the Start menu plan and catalog.
+- Исправлен белый фон списка папок в тёмной теме в плане перемещений и каталоге меню «Пуск».
+
 ## 2.1.0
 
 - Start menu organizer with ten folder schemes, a read-only catalog, previews, remembered choices, protected folders and undo. MIT license included in the application and sources.
