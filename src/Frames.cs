@@ -80,6 +80,13 @@ sealed class FrameEditor {
   enabled.Click+=delegate{Render();};locked.Click+=delegate{Render();};
   visible.Click+=delegate{if(Key!="")Change(s=>s.Hidden=visible.IsChecked!=true);};
   caption.Click+=delegate{Change(s=>s.NoCaption=caption.IsChecked!=true);};
+  var symbols=Get<ComboBox>("Symbol");
+  symbols.ItemsSource=new[]{"Без значка","★","♫","◆","☀","☁","✦","✓","⚙","♥","☕","✎","▶"};
+  symbols.SelectionChanged+=delegate{if(!loading&&symbols.SelectedIndex>=0)Change(s=>s.Symbol=symbols.SelectedIndex==0?null:symbols.SelectedItem.ToString());};
+  foreach(string option in new[]{"Pinned","Folded","Hover","Shadow","Animate","AcceptDrop"}){
+   var field=typeof(FrameStyle).GetField(option);var toggle=Get<CheckBox>(option);
+   toggle.Click+=delegate{Change(s=>field.SetValue(s,toggle.IsChecked==true));};
+  }
   alias.TextChanged+=delegate{if(Key!="")Change(s=>s.Alias=alias.Text.Trim());};
   Bind("Fill",(s,n)=>s.Fill=100-n);
   Bind("Stroke",(s,n)=>s.Stroke=100-n);
@@ -136,6 +143,9 @@ sealed class FrameEditor {
    Get<Slider>("Fill").Value=100-s.Fill;Get<Slider>("Stroke").Value=100-s.Stroke;
    Get<Slider>("Weight").Value=s.Thickness;Get<Slider>("Radius").Value=s.Radius;
    Get<Slider>("Font").Value=s.FontPixels==0?9:s.FontPixels;Get<Slider>("Back").Value=100-s.LabelFill;
+   foreach(string option in new[]{"Pinned","Folded","Hover","Shadow","Animate","AcceptDrop"})
+    Get<CheckBox>(option).IsChecked=(bool)typeof(FrameStyle).GetField(option).GetValue(s);
+   Get<ComboBox>("Symbol").SelectedIndex=Math.Max(0,Get<ComboBox>("Symbol").Items.IndexOf(s.Symbol));
    visible.IsChecked=!s.Hidden;caption.IsChecked=!s.NoCaption;alias.Text=s.Alias??"";
    alias.IsEnabled=visible.IsEnabled=Key!="";
    visible.Content=Key==""?"Для всех групп":"Показывать рамку этой группы";
@@ -295,6 +305,7 @@ partial class App {
   K("FrameSwitch").IsChecked=next.Enabled;
   WatchDesktop();RefreshFrames(true);
  }
+ Board previousDesktop;
  bool refreshing,repaintPending;
  void RefreshFrames(bool force){
   if(testing||frames==null||!w.IsLoaded)return;
@@ -304,7 +315,7 @@ partial class App {
   try{RefreshFramesCore(force);}finally{refreshing=false;}
  }
  void RefreshFramesCore(bool force){
-  if(!s.Frames.Enabled){frames.Clear();B("FrameButton").Content="Рамки · выкл.";B("FrameButton").ToolTip="Оформление рамок";return;}
+  if(!s.Frames.Enabled){previousDesktop=null;frames.Clear();B("FrameButton").Content="Рамки · выкл.";B("FrameButton").ToolTip="Оформление рамок";return;}
   if(!w.IsEnabled||frames.Dragging||busy){frames.Schedule();return;}
   try{
    using(var view=new DesktopView()){
@@ -314,7 +325,21 @@ partial class App {
     liveGroups=live.Select(t=>t.Category).Distinct().ToArray();
     var movable=new HashSet<string>(live.Where(t=>!t.Excluded&&t.Located).Select(t=>t.PathName),Data.CI);
     var board=new Board(gridNow,live,movable,s.Variant,s.Space,false);
-    frames.Paint(view.ListHandle,board,s.Frames.Profile(dark));
+    var prefs=s.Frames.Profile(dark);
+    if(!force&&!repaintPending&&!view.Auto&&previousDesktop!=null&&frames.Host==view.ListHandle){
+     var dropped=board.DroppedInto(previousDesktop,prefs);
+     if(dropped!=null){
+      var before=s.Assigned.FirstOrDefault(a=>Data.CI.Equals(a.Path,dropped.Path));
+      var edit=Actions.Plan(new List<Entry>(),"edit","Перенос в группу · "+dropped.Group);
+      edit.Edits.Add(new EditRecord{Path=dropped.Path,OldGroup=before==null?null:before.Group,OldMatch=before==null?null:before.Match,NewGroup=dropped.Group,NewMatch=dropped.Match});
+      Actions.Run(edit,false);Board.Commit(s,edit,false);Persist();
+      Smart.Classify(live,s,true);board=new Board(gridNow,live,movable,s.Variant,s.Space,false);
+      L("WatchStatus").Text="Новая группа · "+dropped.Group;B("Undo").IsEnabled=true;
+      if(page==0)w.Dispatcher.BeginInvoke(new Action(()=>{if(!busy&&page==0&&w.IsLoaded)Scan();}));
+     }
+    }
+    previousDesktop=board;
+    frames.Paint(view.ListHandle,board,prefs);
     repaintPending=false;
     B("FrameButton").Content="Рамки · "+frames.Count+(frames.MissingCaptions>0?"  *":"");
     B("FrameButton").ToolTip=frames.MissingCaptions==0?"Цвет, прозрачность и управление группами на рабочем столе":"Не все подписи поместились. Увеличьте интервал или переместите группу в предпросмотре.";
@@ -327,7 +352,8 @@ partial class App {
  void MoveOnDesktop(Board board,string group,int dx,int dy){
   if(!w.IsEnabled||busy||s.Frames.Locked||!s.Frames.Enabled){RefreshFrames(true);return;}
   var updated=board.Copy();
-  string reason=updated.Move(group,dx,dy);
+  if(s.Frames.Profile(dark).Get(group).Pinned)return;
+  string reason=frames.ResizeMode?updated.Resize(group,dx):frames.SnapMode?updated.Snap(group,dx,dy):updated.Move(group,dx,dy);
   if(reason!=null){L("WatchStatus").Text=reason;return;}
   try{
    using(var view=new DesktopView()){

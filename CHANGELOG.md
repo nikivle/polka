@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.9.0
+
+- Resize and snap groups, pin individual frames, show a symbol and reveal a folded outline on hover.
+- Изменение ширины группы, привязка к сетке, закрепление отдельных рамок, значки и раскрытие при наведении.
+
 ## 1.8.1
 
 - Review unavailable shortcuts, duplicates and empty folders. Archive personal links with undo. Search for several extensions at once.

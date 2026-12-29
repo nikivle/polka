@@ -9,9 +9,10 @@ public class FrameStyle{
  public int Fill=10,Stroke=82;
  public int Thickness=2,Radius=15,Pattern,Position,FontPixels,LabelFill=85;
  public string LineColor,TextColor,LabelColor,Alias;
- public bool Hidden,NoCaption;
+ public bool Hidden,NoCaption,Pinned,Folded,Hover,Shadow,Animate,AcceptDrop;
+ public string Symbol;
  public string Title(string group,bool locked){
-  return (locked?"":"⠿  ")+(String.IsNullOrWhiteSpace(Alias)?group:Alias.Trim());
+  return (locked||Pinned?"":"⠿  ")+(String.IsNullOrWhiteSpace(Symbol)?"":Symbol+"  ")+(String.IsNullOrWhiteSpace(Alias)?group:Alias.Trim());
  }
  public float Font(XY step){return FontPixels==0?DesktopFrames.CaptionSize(step):Math.Min(30,Math.Max(10,FontPixels));}
  public string Tint(string group){return Color??FrameOptions.BaseColor(group);}
@@ -87,6 +88,38 @@ class Board {
   var s=Grid.Step;Rect r=Rect.Empty;
   foreach(var m in members)r.Union(new Rect(m.At.X-s.X*.16,m.At.Y,s.X*.98,s.Y*.92));
   return r;
+ }
+ public string Resize(string group,int delta){
+  var members=Items.Where(t=>t.Group==group).OrderBy(t=>t.At.Y).ThenBy(t=>t.At.X).ToList();
+  if(members.Count<2||members.Any(t=>!t.CanMove))return "Выберите всю группу из двух или более значков.";
+  var first=new XY{X=members.Min(t=>t.At.X),Y=members.Min(t=>t.At.Y)};
+  int columns=Math.Max(1,Math.Min(members.Count,members.Select(t=>t.At.X).Distinct().Count()+delta));
+  var before=members.Select(t=>t.At).ToArray();
+  for(int i=0;i<members.Count;i++)members[i].At=Shift(first,Grid.Step.X*(i%columns),Grid.Step.Y*(i/columns));
+  if(members.Any(m=>!Inside(m.At)||Items.Any(t=>t.Group!=group&&Near(m.At,t.At)))||Overlaps(group)){
+   for(int i=0;i<members.Count;i++)members[i].At=before[i];
+   return "Недостаточно места для изменения ширины.";
+  }
+  return null;
+ }
+ public string Snap(string group,int dx,int dy){
+  string error=Move(group,dx,dy);
+  if(error==null)return null;
+  foreach(var pair in new[]{new[]{1,0},new[]{-1,0},new[]{0,1},new[]{0,-1}})
+   if(Move(group,dx+pair[0],dy+pair[1])==null)return null;
+  return error;
+ }
+ internal Item DroppedInto(Board previous,FramePrefs prefs){
+  if(previous==null||Grid.Area!=previous.Grid.Area||!Grid.Step.Equals(previous.Grid.Step)||Items.Count!=previous.Items.Count||prefs.Locked)return null;
+  var old=previous.Items.ToDictionary(t=>t.Path,Data.CI);
+  if(Items.Any(t=>!old.ContainsKey(t.Path)))return null;
+  var moved=Items.Where(t=>!t.At.Equals(old[t.Path].At)).Take(2).ToArray();
+  if(moved.Length!=1||!moved[0].CanMove||prefs.Get(moved[0].Group).Pinned)return null;
+  var item=moved[0];
+  var dest=previous.Items.Where(t=>t.CanMove&&t.Group!=item.Group&&t.Group!="").GroupBy(t=>t.Group)
+   .Where(g=>prefs.Get(g.Key).AcceptDrop&&!prefs.Get(g.Key).Hidden&&!prefs.Get(g.Key).Pinned&&Box(g).Contains(new Point(item.At.X,item.At.Y))&&!g.Any(t=>Near(t.At,item.At))).ToList();
+  if(dest.Count!=1)return null;
+  var changed=item.Copy();changed.Group=dest[0].Key;return changed;
  }
  public string Move(string group,int x,int y){
   var step=Grid.Step;

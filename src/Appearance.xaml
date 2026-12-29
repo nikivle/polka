@@ -26,6 +26,15 @@
  <TextBlock Name="AliasTitle" Text="Подпись на рамке" Foreground="{DynamicResource Body}" Margin="0,0,0,5"/>
  <TextBox Name="Alias" MaxLength="42" Height="34" ToolTip="Пустое поле возвращает название группы"/>
  <Border Height="1" Background="{DynamicResource Edge}" Margin="0,9"/>
+ <TextBlock Text="Значок группы" Margin="0,3,0,5"/>
+ <ComboBox Name="Symbol" Height="32" Margin="0,0,0,8"/>
+ <CheckBox Name="Pinned" Content="Закрепить эту рамку" Margin="0,0,0,6"/>
+ <CheckBox Name="Folded" Content="Только заголовок рамки" Margin="0,0,0,6" ToolTip="Значки остаются на рабочем столе"/>
+ <CheckBox Name="Hover" Content="Раскрывать при наведении" Margin="0,0,0,6"/>
+ <CheckBox Name="Shadow" Content="Мягкая тень" Margin="0,0,0,6"/>
+ <CheckBox Name="Animate" Content="Плавное раскрытие" Margin="0,0,0,6"/>
+ <CheckBox Name="AcceptDrop" Content="Принимать значки в группу" Margin="0,0,0,6" ToolTip="Перетащите один значок в свободную ячейку рамки в Проводнике"/>
+ <TextBlock Style="{DynamicResource Small}" Text="Shift + перенос подписи меняет ширину группы. Ctrl + перенос подбирает соседнее свободное место." Margin="0,4,0,10"/>
  <CheckBox Name="Locked" Content="Закрепить все рамки" Margin="0,0,0,4"/>
  <TextBlock Style="{DynamicResource Small}" Text="При блокировке клики по подписям проходят к рабочему столу."/>
  </StackPanel></ScrollViewer>

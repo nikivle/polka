@@ -27,7 +27,22 @@ class Sim{
  static List<Entry> rows;
  static Batch Plan(){return Actions.Plan(rows,"position","QA");}
  static bool Refused(Batch b){int old=DesktopView.writes;try{Actions.Run(b,false);}catch{return old==DesktopView.writes;}return false;}
+ static void FrameGestures(){
+  var rows=Enumerable.Range(0,4).Select(i=>new Entry{PathName="g"+i,Category=i==3?"Other":"G",Point=new XY{X=16+93*(i==3?6:i),Y=2}}).ToList();
+  var grid=new GridLayout(new System.Drawing.Rectangle(0,0,750,500),new XY{X=93,Y=122},rows.ToDictionary(e=>e.PathName,e=>e.Point));
+  var board=new Board(grid,rows,new HashSet<string>(grid.Points.Keys),0,1,false);
+  C(board.Resize("G",-1)==null&&board.Items[2].At.Y==124,"reflow group to two columns");
+  var next=board.Copy();next.Items[3].At=new XY{X=109,Y=124};
+  var prefs=new FramePrefs();var style=new FrameStyle{Group="G",AcceptDrop=true,Symbol="★"};prefs.Styles.Add(style);
+  C(next.DroppedInto(board,prefs).Group=="G","detect one icon dropped into free cell");
+  style.Pinned=true;
+  C(next.DroppedInto(board,prefs)==null&&style.Title("G",false).Contains("★"),"group lock and symbol");
+  style.Pinned=false;next.Items[2].At.Y+=122;
+  C(next.DroppedInto(board,prefs)==null,"no learning from multi-icon changes");
+  C(board.Snap("G",-1,1)==null&&board.Items[0].At.Y==124,"snap to nearby free column");
+ }
  static void Positions(){
+ FrameGestures();
  var m=DesktopView.store;
  rows=Enumerable.Range(0,3).Select(i=>new Entry{PathName="demo"+i,Point=P(i),NewPoint=P(i,1),Category="Test"}).ToList();
  foreach(var e in rows)m[e.PathName]=e.Point;

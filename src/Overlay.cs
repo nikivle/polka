@@ -26,6 +26,30 @@ sealed class DesktopLayer:NativeWindow,IDisposable {
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
  [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr wnd);
  public bool Alive{get{return Handle!=IntPtr.Zero&&IsWindow(Handle);}}
+ [StructLayout(LayoutKind.Sequential)]struct Tracking{public int size,flags;public IntPtr window;public int time;}
+ [DllImport("user32.dll")]static extern bool TrackMouseEvent(ref Tracking tracking);
+ [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr wnd,int cmd);
+ [DllImport("user32.dll")]static extern int SetWindowRgn(IntPtr wnd,IntPtr region,bool repaint);
+ [DllImport("gdi32.dll")]static extern IntPtr CreateRectRgn(int x,int y,int right,int bottom);
+ public Action<bool> Hover;
+ bool inside;
+ DispatcherTimer reveal;
+ public void Reveal(bool show,bool animate){
+  if(!Alive)return;
+  if(reveal!=null){reveal.Stop();reveal=null;}
+  if(!show){ShowWindow(Handle,0);return;}
+  if(!animate||!System.Windows.SystemParameters.ClientAreaAnimation){SetWindowRgn(Handle,IntPtr.Zero,true);ShowWindow(Handle,8);return;}
+  int step=0;
+  reveal=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(20)};
+  reveal.Tick+=delegate{
+   if(!Alive||++step>=7){if(reveal!=null)reveal.Stop();if(Alive)SetWindowRgn(Handle,IntPtr.Zero,true);return;}
+   var region=CreateRectRgn(0,0,box.Width,box.Height*step/7);
+   if(region!=IntPtr.Zero&&SetWindowRgn(Handle,region,true)==0)DeleteObject(region);
+  };
+  var initial=CreateRectRgn(0,0,box.Width,1);
+  if(initial!=IntPtr.Zero&&SetWindowRgn(Handle,initial,true)==0)DeleteObject(initial);
+  reveal.Start();ShowWindow(Handle,8);
+ }
  bool dragging,interactive;
  Point start;
  Rectangle box;
@@ -58,7 +82,12 @@ sealed class DesktopLayer:NativeWindow,IDisposable {
    case 0x20:if(interactive){SetCursor(Cursors.SizeAll.Handle);m.Result=(IntPtr)1;return;}break;
    case 0x204:if(interactive&&Customize!=null){Customize();return;}break;
    case 0x201:if(interactive){GetCursorPos(out start);dragging=true;SetCapture(Handle);return;}break;
+   case 0x2A3:inside=false;if(Hover!=null)Hover(false);break;
    case 0x200:case 0x202:
+    if(m.Msg==0x200&&!inside&&Hover!=null){
+     var track=new Tracking{size=Marshal.SizeOf(typeof(Tracking)),flags=2,window=Handle};
+     inside=TrackMouseEvent(ref track);if(inside)Hover(true);
+    }
     if(dragging){
      Point p;GetCursorPos(out p);bool finish=m.Msg==0x202;
      if(finish){dragging=false;ReleaseCapture();}
@@ -70,7 +99,7 @@ sealed class DesktopLayer:NativeWindow,IDisposable {
   }
   base.WndProc(ref m);
  }
- public void Dispose(){dragging=false;if(Alive)DestroyHandle();}
+ public void Dispose(){if(reveal!=null)reveal.Stop();Hover=null;dragging=false;if(Alive)DestroyHandle();}
 }
 
 sealed class DesktopFrames:IDisposable {
@@ -79,7 +108,7 @@ sealed class DesktopFrames:IDisposable {
  public Action<Board,string,int,int> Drop;
  public Action<string> Customize;
  public Action Refresh;
- public bool Dragging;
+ public bool Dragging,ResizeMode,SnapMode;
  public int Count {get;private set;}
  public int CaptionCount {get;private set;}
  public int MissingCaptions {get;private set;}
@@ -126,6 +155,7 @@ sealed class DesktopFrames:IDisposable {
    int radius=Math.Max(0,Math.Min(40,style.Radius));
    using(var path=Rounded(r.Width,r.Height,caption?Math.Min(10,radius):radius,thickness))
    using(var brush=new SolidBrush(caption?Color.FromArgb(Alpha(style.LabelFill),Tone(style.LabelColor,Color.FromArgb(16,22,40))):Color.FromArgb(Alpha(style.Fill),color))){
+    if(style.Shadow&&!caption)using(var shadow=new Pen(Color.FromArgb(48,0,0,0),thickness+5))g.DrawPath(shadow,path);
     g.FillPath(brush,path);
     if(thickness>0&&style.Stroke>0)using(var pen=new Pen(Color.FromArgb(Alpha(style.Stroke),Tone(style.LineColor,color)),thickness)){
      if(!caption&&style.Pattern==1)pen.DashStyle=DashStyle.Dash;
@@ -238,16 +268,22 @@ sealed class DesktopFrames:IDisposable {
     DesktopLayer handle;
     using(var bmp=Frame(badge,group,style,true,title,fs))handle=new DesktopLayer(host,badge,bmp,!prefs.Locked);
     layers.Add(handle);CaptionCount++;
+    if(style.Folded&&!prefs.Locked){
+     frame.Reveal(false,false);
+     if(style.Hover)handle.Hover=show=>frame.Reveal(show,style.Animate);
+    }
     handle.Customize=()=>dispatcher.BeginInvoke(new Action(()=>{if(Customize!=null)Customize(group);}));
     int lastX=0,lastY=0;
     handle.Drag=(dx,dy,done)=>{
+     if(style.Pinned)return;
      Dragging=!done;
      int x=(int)Math.Round((double)dx/step.X),y=(int)Math.Round((double)dy/step.Y);
      if(lastX!=x||lastY!=y){frame.Offset(x*step.X,y*step.Y);handle.Offset(x*step.X,y*step.Y);lastX=x;lastY=y;}
      if(done&&(x!=0||y!=0))dispatcher.BeginInvoke(new Action(()=>{
       if(!handle.Alive)return;
       frame.Offset(0,0);handle.Offset(0,0);lastX=lastY=0;
-      if(Drop!=null)Drop(board,group,x,y);
+      ResizeMode=(Control.ModifierKeys&Keys.Shift)!=0;SnapMode=(Control.ModifierKeys&Keys.Control)!=0;
+      try{if(Drop!=null)Drop(board,group,x,y);}finally{ResizeMode=SnapMode=false;}
      }));
     };
    }
