@@ -81,6 +81,46 @@ class Test{
    for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var result=Find<T>(VisualTreeHelper.GetChild(parent,i));if(result!=null)return result;}
    return null;
  }
+ static Button NamedButton(DependencyObject parent,string name){
+  var button=parent as Button;
+  if(button!=null&&Object.Equals(button.Content,name))return button;
+  for(int n=0;n<VisualTreeHelper.GetChildrenCount(parent);n++){
+   var found=NamedButton(VisualTreeHelper.GetChild(parent,n),name);if(found!=null)return found;
+  }
+  return null;
+ }
+ static void PreviewCheck(App app){
+  var entries=new List<Entry>();var options=new Settings();GridLayout g;
+  using(var desk=new DesktopView()){
+   g=new GridLayout(desk);Smart.Inventory(entries,desk,options);Smart.Classify(entries,options,true);
+  }
+  var preview=new DesktopPreview(entries){Options=options,ShowGroups=true};
+  preview.Rearrange=index=>{
+   foreach(var e in entries)e.NewPoint=e.Point;
+   return new Board(g,entries,new HashSet<string>(g.Points.Keys,Data.CI),index,1,true);
+  };
+  bool zoom=false,compared=false,shown=false;
+  app.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+   foreach(Window dialog in app.w.OwnedWindows){
+    try{
+     var plus=NamedButton(dialog,"+");
+     if(plus!=null){plus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));zoom=NamedButton(dialog,"125%")!=null;}
+     var compare=NamedButton(dialog,"Сравнить");
+     if(compare!=null){
+      dialog.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+       foreach(Window cards in dialog.OwnedWindows){compared=NamedButton(cards,Smart.Presets[2])!=null;cards.DialogResult=false;break;}
+      }));
+      compare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+     }
+     shown=NamedButton(dialog,"В группу")!=null;
+    }finally{dialog.DialogResult=false;}
+    break;
+   }
+  }));
+  var batch=Actions.Plan(entries,"position","Preview");
+  Ensure(!preview.Confirm(app.w,batch,false)&&shown,"cancel smart layout editor");
+  Ensure(zoom&&compared,"preview zoom and three variants");
+ }
  static void BoardTest(){
   var settings=new Settings();
   var groupNames=new[]{"Музыка","Музыка","Музыка","Сеть","Сеть","Работа","Работа","Работа","Работа","1С","1С","1С"};
@@ -202,7 +242,7 @@ class Test{
    a.Ready=delegate{
     a.w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
      if(id==0){
-      foreach(string name in new[]{"Profiles","Health"}){
+      foreach(string name in new[]{"Profiles","Health","Favourites"}){
        bool displayed=false;
        a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
         foreach(Window dialog in a.w.OwnedWindows){displayed=dialog.IsVisible;dialog.DialogResult=false;break;}
@@ -210,6 +250,7 @@ class Test{
        ((Button)a.w.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
        Ensure(displayed,"open and cancel "+name);
       }
+      PreviewCheck(a);
       var master=(CheckBox)a.w.FindName("FrameSwitch");
       Ensure(master.IsChecked==true,"sidebar master on by default");
       master.IsChecked=false;master.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

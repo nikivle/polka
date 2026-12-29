@@ -44,12 +44,11 @@ static class Smart {
  static readonly HashSet<string> ProjectTypes=new HashSet<string>(new[]{".flp",".als",".rpp",".mid",".midi",".vst3",".wav",".cpr",".aif",".aiff",".flac",".mp3",".ogg",".m4a",".fst",".fxp",".aup3",".band",".logicx",".ptx"},Data.CI);
  static readonly HashSet<string> DocTypes=new HashSet<string>(new[]{".txt",".xls",".xlsx",".xlsm",".ods",".doc",".docx",".csv",".pdf",".md",".rtf",".ppt",".pptx",".odt",".epub"},Data.CI);
  static readonly HashSet<string> ImageTypes=new HashSet<string>(new[]{".png",".jpg",".jpeg",".gif",".webp",".heic",".svg",".bmp",".tif",".tiff",".psd"},Data.CI);
- static string Group(Entry e,Settings s,string[] tools){
-  string name=e.Name.ToLowerInvariant();
+ static string Group(Entry e,Assignment user,string[] tools){
+  string name=(e.Name??"").ToLowerInvariant();
   string target=e.Target??"";
   string exe=target.Substring(Math.Max(target.LastIndexOf('\\'),target.LastIndexOf('/'))+1);
   string text=name+" "+exe;
-  var user=s.Assigned.FirstOrDefault(a=>Data.CI.Equals(a.Path,e.PathName));
   if(user!=null&&!String.IsNullOrWhiteSpace(user.Group)){e.Reason="Ваша группа для этого объекта";return user.Group;}
   e.Reason="Системный значок Проводника";
   if(e.PathName.StartsWith("::Shell:"))return "Система";
@@ -157,8 +156,7 @@ static class Smart {
   if(Has(value,"minecraft|multimc|prism launcher"))return "Minecraft";
   return null;
  }
- static void Explain(Entry e,Settings s,Dictionary<string,string[]> learned){
-  var manual=s.Assigned.Any(a=>Data.CI.Equals(a.Path,e.PathName)&&!String.IsNullOrWhiteSpace(a.Group));
+ static void Explain(Entry e,bool manual,Dictionary<string,string[]> learned){
   string basic=e.Category,meta=null,place=null,args=null;
   var alternatives=new List<string>();
   string[] past=null;
@@ -194,11 +192,15 @@ static class Smart {
  }
  public static void Classify(IEnumerable<Entry> rows,Settings s,bool smart){
   var tools=smart?LocalTools():null;
+  var personal=s.Assigned.Where(a=>!String.IsNullOrEmpty(a.Path)&&!String.IsNullOrWhiteSpace(a.Group)).GroupBy(a=>a.Path,Data.CI).ToDictionary(g=>g.Key,g=>g.First(),Data.CI);
   var learned=smart?s.Assigned.Where(a=>!String.IsNullOrEmpty(a.Match)&&!String.IsNullOrWhiteSpace(a.Group)).GroupBy(a=>a.Match).ToDictionary(g=>g.Key,g=>g.Select(a=>a.Group).Distinct().ToArray()):null;
+  var favourites=new HashSet<string>(s.Favourites.Select(f=>f.Path),Data.CI);
   foreach(var e in rows){
+   e.Starred=favourites.Contains(e.PathName);
    if(e.Ordinary==null)e.Ordinary=e.Category;
-   e.Review=false;e.Reason=e.Confidence=e.Family=null;e.Category=smart?Group(e,s,tools):e.Ordinary;
-   if(smart)Explain(e,s,learned);
+   e.Review=false;e.Reason=e.Confidence=e.Family=null;Assignment user;personal.TryGetValue(e.PathName??"",out user);
+   e.Category=smart?Group(e,user,tools):e.Ordinary;
+   if(smart)Explain(e,user!=null,learned);
   }
  }
  public static int Cluster(Entry e){

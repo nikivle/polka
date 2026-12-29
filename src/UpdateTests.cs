@@ -29,6 +29,8 @@ class UpdateTests {
   var bytes=Encoding.ASCII.GetBytes("demo release");
   var json=Fake("v1.7.0+build.3",bytes);
   var r=PolkaRelease.Parse(json,old);
+  Check(PolkaRelease.Parse(Fake("v2.0.0",bytes),new Version(1,9,9,99)).Version.Major==2,"accept major upgrade");
+  Check(PolkaRelease.Parse(Fake("v1.9.9",bytes),new Version(2,0,0,0))==null,"block major downgrade");
   Check(r.Version.Revision==3,"incremental release");
   Check(PolkaRelease.Parse(json,r.Version)==null,"ignore same build");
   Check(PolkaRelease.Parse(Fake("v1.7.0",bytes),old)==null,"ignore base build");
@@ -56,6 +58,9 @@ class UpdateTests {
   s.Frames.Cells.Add(new SavedCell{Path="test",Profile="A",Group="Music",Position=new XY{X=31,Y=71}});
   s.Frames.DarkStyles.Add(new FrameStyle{Group="Music",Fill=51});
   s.Assigned.Add(new Assignment{Path="test",Group="Music"});
+  s.Workspaces.Add(new Workspace{Name="Saved",Screen="A",Layout=s.Frames.Cells});
+  s.PinnedIcons.Add("test");s.GroupNames.Add("Work");s.Favourites.Add(new Favourite{Path="test"});
+  s.Displays.Add(new DisplayRule{Group="Work",Device="Monitor"});
   Data.Save(s,Data.Config);
   var settings=File.ReadAllBytes(Data.Config);
   try{PolkaInstall.Replace(target,source,r.Hash,backup,p=>false);}catch(InvalidOperationException){}
@@ -65,6 +70,7 @@ class UpdateTests {
   PolkaInstall.Replace(target,source,r.Hash,backup,p=>File.ReadAllBytes(p).SequenceEqual(bytes));
   Check(File.ReadAllText(backup)=="before"&&File.ReadAllBytes(target).SequenceEqual(bytes),"atomic swap with backup");
   PolkaInstall.CheckSettings();var after=Data.Read<Settings>(Data.Config);
+  Check(after.Workspaces.Single().Layout.Single().Position.Y==71&&after.PinnedIcons.Single()=="test"&&after.GroupNames.Single()=="Work"&&after.Favourites.Count==1&&after.Displays.Count==1,"preserve saved desktops and preferences");
   Check(settings.SequenceEqual(File.ReadAllBytes(Data.Config))&&after.AutomaticUpdates&&after.Assigned.Count==1&&after.Variant==5&&after.Look.Mode==2&&after.Frames.DarkStyles[0].Fill==51&&after.Frames.Cells[0].Position.Y==71,"settings, profiles and saved positions preserved");
   File.WriteAllText(Data.Config,"<Settings><Variant>4</Variant></Settings>");
   Check(!Data.Read<Settings>(Data.Config).AutomaticUpdates,"manual mode for existing installations");

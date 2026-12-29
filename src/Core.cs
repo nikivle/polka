@@ -13,6 +13,11 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 public class Assignment { public string Path,Group,Match; }
+public class Favourite{
+ public string Path,Match;
+ public DateTime Used;
+ public bool Stale{get{return Used!=DateTime.MinValue&&Used.Date<DateTime.Today.AddDays(-90);}}
+}
 public class DisplayRule{public string Group,Device;}
 public class Workspace {
  public string Name,Screen;
@@ -39,6 +44,7 @@ public class Workspace {
  }
 }
 public class Settings {
+ public List<Favourite> Favourites=new List<Favourite>();
  public List<string> GroupNames=new List<string>(),PinnedIcons=new List<string>();
  public string TargetDisplay;
  public List<DisplayRule> Displays=new List<DisplayRule>();
@@ -68,11 +74,19 @@ public class Entry:INotifyPropertyChanged {
  public string PathName{get;set;} public string Name{get;set;} public string Target{get;set;} public string Args{get;set;}
  public string Family,Confidence,Metadata;
  public string[] Suggestions=new string[0];
- public bool Review;
+ public bool Review,Starred;
+ public string DisplayName{get{return (Starred?"★  ":"")+Name;}}
+ public string ContextLabel{get{return !String.IsNullOrEmpty(Family)?Family:Confidence;}}
  public string GroupLabel{get{return (Review?"?  ":"")+Category;}}
+ string cachedKey,cachedMatch;
  public string Match{get{
   if(!Shortcut||Broken||String.IsNullOrWhiteSpace(Target))return null;
-  using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(Key)));
+  string key=Key;
+  if(cachedKey!=key){
+   using(var sha=SHA256.Create())cachedMatch=Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(key)));
+   cachedKey=key;
+  }
+  return cachedMatch;
  }}
  public string Ordinary,Reason;public string Category{get;set;} public string Note{get;set;} public string Status{get;set;}
  public string Glyph{get;set;} public string Ink{get;set;} public string Tint{get;set;}

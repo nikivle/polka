@@ -79,6 +79,15 @@ class Extra{
   C(restoration.Items.Count==1&&restoration.Items[0].After.X==15&&restoration.Edits.Count==1,"restore workspace layout and group");
   positions.Remove("First");
   C(saved.Restore(positions,E(icon),s).Items.Count==0,"missing workspace items skipped");
+  var star=new Favourite{Path=source.PathName};
+  C(!star.Stale,"no usage inferred from shortcut timestamp");
+  star.Used=DateTime.Today.AddDays(-91);s.Favourites.Add(star);
+  Smart.Classify(E(source),s,true);
+  C(star.Stale&&source.Starred&&source.DisplayName.StartsWith("★"),"local favourites and usage filter");
+  var initial=source.Match;source.Args="changed";
+  C(initial!=source.Match,"updated shortcut invalidates identity");
+  s.PinnedIcons.Add(icon.PathName);positions["First"]=new XY{X=120,Y=80};
+  C(workspace.Restore(positions,E(icon),s).Items.Count==0,"pinned icon protected when restoring");
   var plugin=app("effect","");plugin.Metadata="Waves Audio";
   var game=app("Steam","steam://run/123");game.Target=@"C:\Steam\steam.exe";
   var disks=app("CrystalDiskInfo","");var tool=app("Utility","");tool.Target=@"C:\Programs\JetBrains\idea.exe";

@@ -31,6 +31,10 @@ Smart layouts move icons on the selected displays. Classification uses local rul
 - Choose light, dark or Windows appearance and a custom or system accent. Optionally keep separate frame styles for each theme.
 - Find missing shortcuts, check duplicates and review past changes. Settings and history stay under `%LOCALAPPDATA%\PolkaDesk`.
 
+## New in 2.0
+
+Review ambiguous groups, compare three layouts, select and align icons, and save named desktops. Optional tray controls, keyboard shortcuts and display-specific placement keep layouts accessible. A local shortcut archive supports undo. Favourites track only launches from that panel.
+
 ## Update Polka
 
 Starting with 1.7, open **Настройки → Обновления → Проверить** to check GitHub for a stable release. Select **Скачать** to download it, then **Обновить и перезапустить** to install and restart. For 1.6 and earlier, close the app and replace the executable manually once.

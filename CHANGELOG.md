@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 2.0.0
+
+- Polka 2.0 brings smart subgroups, a layout editor, named desktops, display preferences, diagnostics and favourites together. Local shortcut matching and preview rendering use indexed lookups.
+- Полка 2.0 объединяет умные подгруппы, редактор раскладок, профили, настройки экранов и диагностику. Добавлено избранное, ускорен поиск назначений и обновление предпросмотра.
+
 ## 1.9.9
 
 - Recover the desktop icon window when Explorer cannot return its handle. Detect abnormal test exits.

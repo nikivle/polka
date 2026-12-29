@@ -108,18 +108,19 @@
  <Grid.ColumnDefinitions><ColumnDefinition Width="212"/><ColumnDefinition/></Grid.ColumnDefinitions>
  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,1,0" Padding="14,0">
  <DockPanel>
- <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,29,0,37">
+ <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,22,0,23">
  <Border Background="{DynamicResource Accent}" CornerRadius="11" Width="39" Height="39"><Canvas Width="24" Height="24">
  <Path Fill="{DynamicResource Mid}" Data="M1,15 L12,20 23,15 23,18 12,23 1,18 Z"/><Path Fill="{DynamicResource Pale}" Data="M1,10 L12,15 23,10 23,13 12,18 1,13 Z"/><Path Fill="White" Data="M1,6 L12,1 23,6 12,12 Z"/>
  </Canvas></Border><TextBlock Text="Полка" FontWeight="Bold" FontSize="25" Margin="11,0,0,2" VerticalAlignment="Center"/></StackPanel>
- <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,23">
- <Button Name="Profiles" Content="Мои профили" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="10,0" Height="29" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderThickness="0"/>
+ <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,14">
+ <Button Name="Favourites" Content="★   Избранное" Foreground="{DynamicResource Link}" Margin="0,0,0,6" Padding="10,0" Height="29" ToolTip="Открыть только избранные ярлыки"/>
+ <Button Name="Profiles" Content="Мои профили" HorizontalAlignment="Stretch" Margin="0,0,0,6" Padding="10,0" Height="29" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderThickness="0"/>
  <TextBlock Name="WatchStatus" Style="{StaticResource Small}" Foreground="{DynamicResource Link}" Margin="0,0,0,15"/>
- <TextBlock Text="ПОЛКА   /   1.9.9" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
+ <TextBlock Text="ПОЛКА   /   2.0.0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
  <StackPanel>
  <TextBlock Text="ОРГАНИЗАЦИЯ" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" FontSize="11" Margin="12,0,0,10"/>
  <StackPanel Name="Menu"/>
- <Border Height="1" Background="{DynamicResource Edge}" Margin="10,19"/>
+ <Border Height="1" Background="{DynamicResource Edge}" Margin="10,12"/>
  <StackPanel Name="More"/>
  <Grid Margin="1,14,1,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
  <Button Name="FrameButton" Content="Рамки групп" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Tint}" Padding="4,0" ToolTip="Настроить рамки"/>
@@ -195,8 +196,13 @@
  <CheckBox Margin="10,0,0,0" IsEnabled="{Binding Allowed}" IsChecked="{Binding Check,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
  <DataGridTemplateColumn Header="Название" Width="1.65*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
  <DockPanel><Border Height="31" Width="31" CornerRadius="8" Background="{Binding Tint}" Margin="0,0,10,0"><TextBlock FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" FontFamily="Segoe MDL2 Assets" Text="{Binding Glyph}" Foreground="{Binding Ink}"/></Border>
- <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
- <DataGridTextColumn Header="Категория" Binding="{Binding GroupLabel}" Width="1.15*" ElementStyle="{StaticResource Clip}"/>
+ <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+ <DataGridTemplateColumn Header="Категория" Width="1.23*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+ <StackPanel VerticalAlignment="Center" Margin="4,0,4,0">
+ <TextBlock Text="{Binding GroupLabel}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+ <TextBlock Text="{Binding ContextLabel}" Foreground="{DynamicResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis">
+ <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding ContextLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+ </TextBlock></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
  <DataGridTextColumn Header="Создан" Binding="{Binding DateText}" Width="99" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width=".9*" ElementStyle="{StaticResource Clip}"/>
  <DataGridTextColumn Header="Новое место" Binding="{Binding Plan}" Width="1.2*" ElementStyle="{StaticResource Clip}"/>

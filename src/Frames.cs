@@ -403,6 +403,7 @@ partial class App {
   var menu=new System.Windows.Forms.ContextMenuStrip();
   menu.Items.Add("Открыть Полку",null,delegate{RestoreWindow();});
   for(int i=0;i<s.Workspaces.Count;i++){int index=i;menu.Items.Add(s.Workspaces[i].Name,null,delegate{OpenProfile(index);});}
+  menu.Items.Add("Избранное",null,delegate{if(!busy&&w.IsEnabled){RestoreWindow();FavouritePanel();}});
   menu.Items.Add("Презентация · вкл / выкл",null,delegate{Present();});
   menu.Items.Add("Выход",null,delegate{if(!busy&&w.IsEnabled)w.Close();});
   tray=new System.Windows.Forms.NotifyIcon{Text="Полка",Icon=trayIcon,ContextMenuStrip=menu,Visible=true};
