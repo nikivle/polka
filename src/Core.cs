@@ -13,7 +13,33 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 public class Assignment { public string Path,Group,Match; }
+public class Workspace {
+ public string Name,Screen;
+ public int Variant,Space;
+ public List<SavedCell> Layout=new List<SavedCell>();
+ internal static Workspace Capture(string name,Settings s,IEnumerable<Entry> items,string screen){
+  return new Workspace{Name=name,Variant=s.Variant,Space=s.Space,Screen=screen,
+   Layout=items.Where(t=>t.Located&&!t.Excluded).Select(t=>new SavedCell{Path=t.PathName,Position=t.Point,Group=t.Category}).ToList()};
+ }
+ internal Batch Restore(Dictionary<string,XY> points,IEnumerable<Entry> rows,Settings s){
+  var b=Actions.Plan(new List<Entry>(),"position","Профиль · "+Name);
+  var lookup=rows.Where(t=>!t.Excluded).ToDictionary(t=>t.PathName,Data.CI);
+  foreach(var cell in Layout){
+   XY current;Entry e;
+   if(!points.TryGetValue(cell.Path,out current)||!lookup.TryGetValue(cell.Path,out e))continue;
+   if(!current.Equals(cell.Position))b.Items.Add(new Change{From=cell.Path,To=cell.Position.ToString(),Before=current,After=cell.Position});
+   if(!String.IsNullOrEmpty(cell.Group)&&cell.Group!=e.Category){
+    var old=s.Assigned.FirstOrDefault(t=>Data.CI.Equals(t.Path,cell.Path));
+    b.Edits.Add(new EditRecord{Path=cell.Path,OldGroup=old==null?null:old.Group,OldMatch=old==null?null:old.Match,NewGroup=cell.Group});
+   }
+  }
+  if(b.Items.Count==0)b.Kind="edit";
+  return b;
+ }
+}
 public class Settings {
+ public List<Workspace> Workspaces=new List<Workspace>();
+ public bool Shortcuts,Tray;
  public bool AutomaticUpdates;
  public ThemePrefs Look=new ThemePrefs();
  public FramePrefs Frames=new FramePrefs();

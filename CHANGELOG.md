@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.9.1
+
+- Save named desktops and switch through the tray or keyboard shortcuts.
+- Именованные профили, переключение через трей и горячие клавиши, режим презентации.
+
 ## 1.9.0
 
 - Resize and snap groups, pin individual frames, show a symbol and reveal a folded outline on hover.

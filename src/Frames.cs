@@ -258,6 +258,10 @@ partial class App {
   // Window destruction can pump more display messages. Never tear down
   // desktop layers inside a native window procedure. Re-read the view later.
   if(message==0x1A||message==0x31A||message==0x320||message==0x15)ScheduleTheme();
+  if(message==0x312&&wp.ToInt64()>=4700&&wp.ToInt64()<4709){
+   int index=wp.ToInt32()-4700;
+   w.Dispatcher.BeginInvoke(new Action(()=>OpenProfile(index)));handled=true;
+  }
   if(message==0x7E||(shellStarted!=0&&message==shellStarted))frames.Schedule();
   return IntPtr.Zero;
  }
@@ -367,5 +371,126 @@ partial class App {
   }catch(Exception ex){L("WatchStatus").Text=ex.Message;}
   RefreshFrames(true);
   if(page==0)Scan();else if(page==4)Navigate(4);
+ }
+}
+partial class App {
+ [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint key);
+ [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr hwnd,int id);
+ readonly List<int> keys=new List<int>();
+ System.Windows.Forms.NotifyIcon tray;
+ System.Drawing.Icon trayIcon;
+ readonly List<System.Windows.Forms.Form> screens=new List<System.Windows.Forms.Form>();
+ static string DisplayKey(){
+  return String.Join("|",System.Windows.Forms.Screen.AllScreens.OrderBy(x=>x.DeviceName).Select(x=>x.DeviceName+x.WorkingArea));
+ }
+ void ReleaseProfiles(){
+  var hwnd=new WindowInteropHelper(w).Handle;
+  foreach(int id in keys)UnregisterHotKey(hwnd,id);keys.Clear();
+  if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();tray=null;}
+  if(trayIcon!=null){trayIcon.Dispose();trayIcon=null;}
+ }
+ void SetupProfiles(){
+  if(testing)return;
+  ReleaseProfiles();
+  if(s.Shortcuts){
+   for(int i=0;i<Math.Min(9,s.Workspaces.Count);i++)
+    if(RegisterHotKey(new WindowInteropHelper(w).Handle,4700+i,0x4003,(uint)(49+i)))keys.Add(4700+i);
+   if(keys.Count<Math.Min(9,s.Workspaces.Count))L("WatchStatus").Text="Часть сочетаний уже занята.";
+  }
+  if(!s.Tray)return;
+  trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+  var menu=new System.Windows.Forms.ContextMenuStrip();
+  menu.Items.Add("Открыть Полку",null,delegate{RestoreWindow();});
+  for(int i=0;i<s.Workspaces.Count;i++){int index=i;menu.Items.Add(s.Workspaces[i].Name,null,delegate{OpenProfile(index);});}
+  menu.Items.Add("Презентация · вкл / выкл",null,delegate{Present();});
+  menu.Items.Add("Выход",null,delegate{if(!busy&&w.IsEnabled)w.Close();});
+  tray=new System.Windows.Forms.NotifyIcon{Text="Полка",Icon=trayIcon,ContextMenuStrip=menu,Visible=true};
+  tray.DoubleClick+=delegate{RestoreWindow();};
+ }
+ void RestoreWindow(){
+  if(!w.IsLoaded)return;
+  CloseScreens();w.Show();w.WindowState=WindowState.Normal;w.Activate();
+ }
+ void CloseScreens(){
+  foreach(var form in screens.ToArray()){form.Close();form.Dispose();}screens.Clear();
+ }
+ void Present(){
+  if(!w.IsEnabled||busy)return;
+  if(screens.Count>0){CloseScreens();RestoreWindow();return;}
+  w.WindowState=WindowState.Minimized;
+  foreach(var screen in System.Windows.Forms.Screen.AllScreens){
+   var f=new System.Windows.Forms.Form{Text="Презентация · Esc для выхода",BackColor=System.Drawing.Color.FromArgb(22,31,49),FormBorderStyle=System.Windows.Forms.FormBorderStyle.None,StartPosition=System.Windows.Forms.FormStartPosition.Manual,Bounds=screen.WorkingArea,KeyPreview=true};
+   f.KeyDown+=(o,e)=>{if(e.KeyCode==System.Windows.Forms.Keys.Escape)RestoreWindow();};
+   f.DoubleClick+=delegate{RestoreWindow();};
+   f.FormClosed+=delegate{screens.Remove(f);};
+   screens.Add(f);f.Show();
+  }
+ }
+ void InitProfiles(){
+  B("Profiles").Click+=delegate{if(!busy)Profiles();};
+  if(testing)return;
+  SetupProfiles();
+  w.StateChanged+=delegate{if(w.WindowState==WindowState.Minimized&&tray!=null)w.Hide();};
+  w.Closed+=delegate{CloseScreens();ReleaseProfiles();};
+ }
+ List<Entry> ProfileRows(DesktopView desktop){
+  var live=new List<Entry>();Smart.Inventory(live,desktop,s);Smart.Classify(live,s,true);return live;
+ }
+ void OpenProfile(int index){
+  if(index<0||index>=s.Workspaces.Count||!w.IsEnabled||busy||!w.IsLoaded)return;
+  RestoreWindow();
+  try{
+   var profile=s.Workspaces[index];
+   if(profile.Screen!=DisplayKey()){Alert("Профиль сохранён для другой конфигурации экранов.");return;}
+   Batch batch;
+   using(var desk=new DesktopView())batch=profile.Restore(desk.Points,ProfileRows(desk),s);
+   if(batch.Items.Count+batch.Edits.Count>0){
+    var question="Применить профиль «"+profile.Name+"»?\nПеремещений: "+batch.Items.Count+"   ·   Смен групп: "+batch.Edits.Count+"\nНовые и отсутствующие значки будут пропущены.";
+    if(MessageBox.Show(w,question,"Профили",MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
+    Execute(batch,false,true);
+   }else L("WatchStatus").Text="Профиль уже применён";
+  }catch(Exception ex){Alert(ex.Message);}
+ }
+ void Profiles(){
+  var box=new Window{Owner=w,Width=540,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Title="Мои профили",FontFamily=w.FontFamily,FontSize=14};
+  Theme.Dialog(box,w,"Surface");
+  var root=new StackPanel{Margin=new Thickness(22)};box.Content=root;
+  root.Children.Add(new TextBlock{Text="Сохранённые рабочие столы",FontSize=20,FontWeight=FontWeights.SemiBold});
+  root.Children.Add(new TextBlock{Text="Сохраните текущее расположение значков и групп. Применённый профиль можно отменить в истории.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,14)});
+  var list=new ComboBox{Height=35};root.Children.Add(list);
+  var name=new TextBox{Height=34,MaxLength=38,Margin=new Thickness(0,8,0,10),ToolTip="Название нового профиля",Text="Работа"};
+  root.Children.Add(name);
+  Action reload=delegate{
+   list.ItemsSource=s.Workspaces.Select((p,i)=>(i+1)+"   "+p.Name+"   ·   "+p.Layout.Count+" значков").ToArray();
+   list.SelectedIndex=s.Workspaces.Count-1;
+  };reload();
+  var bar=new WrapPanel();root.Children.Add(bar);
+  Func<string,Button> add=label=>{var b=new Button{Content=label,Style=(Style)w.Resources[typeof(Button)],Margin=new Thickness(0,0,6,6),Padding=new Thickness(10,4,10,4)};bar.Children.Add(b);return b;};
+  int selectedProfile=-1;bool presentation=false;
+  add("Сохранить текущий").Click+=delegate{
+   string label=name.Text.Trim();if(label==""){name.Focus();return;}
+   int i=s.Workspaces.FindIndex(p=>Data.CI.Equals(p.Name,label));
+   if(i>=0&&MessageBox.Show(box,"Заменить профиль «"+label+"»?","Профили",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   try{
+    using(var desk=new DesktopView()){
+     var profile=Workspace.Capture(label,s,ProfileRows(desk),DisplayKey());
+     if(profile.Layout.Count==0)throw new InvalidOperationException("Нет видимых значков.");
+     if(i<0)s.Workspaces.Add(profile);else s.Workspaces[i]=profile;
+    }
+    Persist();reload();if(i>=0)list.SelectedIndex=i;SetupProfiles();
+   }catch(Exception ex){MessageBox.Show(box,ex.Message);}
+  };
+  add("Применить").Click+=delegate{if(list.SelectedIndex>=0){selectedProfile=list.SelectedIndex;box.DialogResult=true;}};
+  add("Удалить").Click+=delegate{int i=list.SelectedIndex;if(i>=0&&MessageBox.Show(box,"Удалить профиль «"+s.Workspaces[i].Name+"»?","Профили",MessageBoxButton.YesNo)==MessageBoxResult.Yes){s.Workspaces.RemoveAt(i);Persist();reload();SetupProfiles();}};
+  add("Презентация").Click+=delegate{presentation=true;box.DialogResult=true;};
+  var icon=new CheckBox{Content="Сворачивать в область уведомлений",IsChecked=s.Tray,Margin=new Thickness(0,10,0,8)};
+  var hot=new CheckBox{Content="Ctrl + Alt + 1…9 для первых девяти профилей",IsChecked=s.Shortcuts};
+  root.Children.Add(icon);root.Children.Add(hot);
+  RoutedEventHandler toggle=delegate{s.Tray=icon.IsChecked==true;s.Shortcuts=hot.IsChecked==true;Persist();SetupProfiles();};
+  icon.Click+=toggle;hot.Click+=toggle;
+  var close=new Button{Content="Готово",Style=(Style)w.Resources["Primary"],HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0)};
+  close.Click+=delegate{box.Close();};root.Children.Add(close);
+  box.ShowDialog();
+  if(presentation)Present();else if(selectedProfile>=0)OpenProfile(selectedProfile);
  }
 }

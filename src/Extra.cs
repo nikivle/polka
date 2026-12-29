@@ -67,6 +67,18 @@ class Extra{
    var search=D("phrases");F(search,"a.txt");F(search,"b.pdf");F(search,"c.zip");
    C(sc.Scan(2,search,".txt; .PDF",false).Count==2,"multiple search extensions");
   }
+  var icon=new Entry{PathName="First",Category="Work",Located=true,Point=new XY{X=15,Y=10}};
+  var workspace=Workspace.Capture("Office",s,E(icon,new Entry{PathName="Skipped",Excluded=true,Located=true}),"A");
+  C(workspace.Layout.Count==1,"workspace ignores excluded icons");
+  s.Workspaces.Add(workspace);
+  var settingsFile=Path.Combine(root,"profiles.xml");Data.Save(s,settingsFile);
+  var saved=Data.Read<Settings>(settingsFile).Workspaces.Single();
+  var positions=new Dictionary<string,XY>{{"First",new XY{X=80,Y=10}},{"Second",new XY{X=160,Y=10}}};
+  icon.Category="Other";
+  var restoration=saved.Restore(positions,E(icon),s);
+  C(restoration.Items.Count==1&&restoration.Items[0].After.X==15&&restoration.Edits.Count==1,"restore workspace layout and group");
+  positions.Remove("First");
+  C(saved.Restore(positions,E(icon),s).Items.Count==0,"missing workspace items skipped");
   var plugin=app("effect","");plugin.Metadata="Waves Audio";
   var game=app("Steam","steam://run/123");game.Target=@"C:\Steam\steam.exe";
   var disks=app("CrystalDiskInfo","");var tool=app("Utility","");tool.Target=@"C:\Programs\JetBrains\idea.exe";

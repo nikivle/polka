@@ -202,6 +202,14 @@ class Test{
    a.Ready=delegate{
     a.w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{
      if(id==0){
+      foreach(string name in new[]{"Profiles","Health"}){
+       bool displayed=false;
+       a.w.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+        foreach(Window dialog in a.w.OwnedWindows){displayed=dialog.IsVisible;dialog.DialogResult=false;break;}
+       }));
+       ((Button)a.w.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+       Ensure(displayed,"open and cancel "+name);
+      }
       var master=(CheckBox)a.w.FindName("FrameSwitch");
       Ensure(master.IsChecked==true,"sidebar master on by default");
       master.IsChecked=false;master.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

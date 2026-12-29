@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyVersion("1.9.1.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.0 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.1 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -198,7 +198,7 @@ partial class App {
    w.MinWidth=Math.Min(w.MinWidth,area.Width);w.MinHeight=Math.Min(w.MinHeight,area.Height);
    w.Width=Math.Min(w.Width,area.Width);w.Height=Math.Min(w.Height,area.Height);
   }
-  w.Loaded+=delegate{InitFrames();Monitor();Navigate(0);};quiet=false;
+  w.Loaded+=delegate{InitFrames();InitProfiles();Monitor();Navigate(0);};quiet=false;
  }
  void Diagnose(){
   var issues=Actions.Diagnose(rows);
@@ -298,7 +298,7 @@ partial class App {
  }
  void Persist(){if(!testing)Data.Save(s,Data.Config);}
  void SaveSettings(){
-  var t=new Settings{AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
+  var t=new Settings{Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
   try{using(new Scanner(t,CancellationToken.None)){}Data.Save(t,Data.Config);s=t;Monitor();RefreshFrames(true);Alert("Настройки сохранены.");}catch(Exception ex){Alert(ex.Message);}
  }
  public void Navigate(int id){
@@ -487,8 +487,8 @@ partial class App {
   if(b.Items.Count==0){Alert("Все выбранные ярлыки уже на своих местах.");return;} Execute(b,false);
  }
  void Undo(Batch b){if(b!=null)Execute(b,true);}
- void Execute(Batch b,bool undo){
-  if(!Confirm(b,undo))return;
+ void Execute(Batch b,bool undo,bool approved=false){
+  if(!approved&&!Confirm(b,undo))return;
   if(b.Items.Count==0&&b.Edits.Count==0)return;
   try{
    Mouse.OverrideCursor=Cursors.Wait;
