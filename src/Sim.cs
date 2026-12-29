@@ -31,6 +31,12 @@ class Sim{
   var rows=Enumerable.Range(0,4).Select(i=>new Entry{PathName="g"+i,Category=i==3?"Other":"G",Point=new XY{X=16+93*(i==3?6:i),Y=2}}).ToList();
   var grid=new GridLayout(new System.Drawing.Rectangle(0,0,750,500),new XY{X=93,Y=122},rows.ToDictionary(e=>e.PathName,e=>e.Point));
   var board=new Board(grid,rows,new HashSet<string>(grid.Points.Keys),0,1,false);
+  var edit=board.Copy();var picked=new HashSet<string>{"g0","g1","g2"};
+  C(edit.Transform(picked,0,0,2,null)==null&&edit.Items[2].At.Y==246,"align selection by column");
+  C(edit.Transform(picked,-2,0,0,null)!=null&&edit.Items[0].At.X==16,"reject and roll back invalid multi-drag");
+  C(edit.Transform(picked,0,0,1,"Study")==null&&edit.Items[1].Group=="Study","selection to new group");
+  var batch=new Batch{Kind="position"};edit.Prepare(batch,new Settings());
+  C(batch.Kind=="edit"&&batch.Edits.Count>0,"group-only preview uses undoable edit");
   C(board.Resize("G",-1)==null&&board.Items[2].At.Y==124,"reflow group to two columns");
   var next=board.Copy();next.Items[3].At=new XY{X=109,Y=124};
   var prefs=new FramePrefs();var style=new FrameStyle{Group="G",AcceptDrop=true,Symbol="★"};prefs.Styles.Add(style);

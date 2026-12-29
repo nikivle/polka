@@ -134,7 +134,7 @@ partial class DesktopPreview {
    var d=new SaveFileDialog{Filter="Изображение PNG|*.png",FileName=future?"Полка — после.png":"Полка — сейчас.png"};
    if(d.ShowDialog(win)==true)try{Export(d.FileName,future?map:null);}catch(Exception ex){MessageBox.Show(win,ex.Message);}
   };DockPanel.SetDock(save,Dock.Left);bottom.Children.Add(save);
-  bottom.Children.Add(new TextBlock{Text=Rearrange!=null?"Тяните значок для обмена или переноса. Группу — за название или с Alt.":"Фон и размер значков условные.",VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=13});
+  bottom.Children.Add(new TextBlock{Text=Rearrange!=null?"Выделите рамкой или Ctrl + щелчок. Тяните группу за название или с Alt.":"Фон и размер значков условные.",VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=13});
   var highlight=new CheckBox{Content="Группы",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(16,0,6,0),IsChecked=ShowGroups};
   var chooser=new ComboBox{Width=235,Height=36,Style=(Style)parent.Resources[typeof(ComboBox)],ItemsSource=Smart.Presets,SelectedIndex=Variant};
   var description=new TextBlock{VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(15,0,0,0)};
@@ -150,13 +150,78 @@ partial class DesktopPreview {
    tabs.Children.Add(undoButton);
    draft=Rearrange(Variant);if(draft==null)return false;
   }
-  var viewbox=new Viewbox{Stretch=Stretch.Uniform};panel.Children.Add(viewbox);
+  var viewbox=new Viewbox{Stretch=Stretch.Uniform};
+  var viewport=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,Content=viewbox};
+  double zoom=1;
+  Action resize=delegate{
+   if(viewport.ActualWidth<30||viewport.ActualHeight<30)return;
+   viewbox.Width=Math.Max(1,viewport.ActualWidth-22)*zoom;viewbox.Height=Math.Max(1,viewport.ActualHeight-22)*zoom;
+  };
+  viewport.SizeChanged+=delegate{resize();};
+  var tools=new WrapPanel{Margin=new Thickness(0,0,0,8)};
+  DockPanel.SetDock(tools,Dock.Top);panel.Children.Add(tools);
+  Func<string,string,Button> tool=(text,tip)=>{
+   var btn=new Button{Content=text,ToolTip=tip,Style=(Style)parent.Resources[typeof(Button)],Margin=new Thickness(0,0,6,4),Height=30,Padding=new Thickness(9,0,9,0)};
+   tools.Children.Add(btn);return btn;
+  };
+  var minus=tool("−","Отдалить");var normal=tool("100%","Вписать");var plus=tool("+","Увеличить");
+  Action<double> scale=value=>{zoom=Math.Min(4,Math.Max(1,value));normal.Content=(int)(zoom*100)+"%";resize();};
+  minus.Click+=delegate{scale(zoom-.25);};plus.Click+=delegate{scale(zoom+.25);};normal.Click+=delegate{scale(1);};
+  panel.Children.Add(viewport);
+  Button repeat=null;
+  if(Rearrange!=null){
+   repeat=tool("Повторить","Ctrl+Y");
+   var across=tool("В ряд","Выровнять выделенные значки по горизонтали");
+   var down=tool("В столбец","Выровнять выделенные значки по вертикали");
+   var name=new ComboBox{IsEditable=true,Width=153,Height=30,Margin=new Thickness(4,0,4,4),ItemsSource=Options.GroupNames.Concat(draft.Items.Select(x=>x.Group)).Where(x=>x!="").Distinct().ToList(),ToolTip="Введите название или выберите существующую группу"};
+   tools.Children.Add(name);
+   var group=tool("В группу","Назначить группу выделенным значкам");
+   Action<int,string> transform=(line,label)=>{
+    if(!future)return;
+    var change=draft.Copy();var problem=change.Transform(selection,0,0,line,label);
+    if(problem!=null){description.Text=problem;return;}
+    CommitDraft(change);description.Text="Изменения в черновике";
+   };
+   across.Click+=delegate{transform(1,null);};down.Click+=delegate{transform(2,null);};
+   group.Click+=delegate{
+    string text=name.Text.Trim();
+    if(text.Length==0||text.Length>42){description.Text="Введите название до 42 символов.";return;}
+    transform(0,text);
+   };
+   var compare=tool("Сравнить","Три соседних варианта рядом");
+   compare.Click+=delegate{
+    var modal=new Window{Owner=win,Width=win.ActualWidth*.94,Height=win.ActualHeight*.70,WindowStartupLocation=WindowStartupLocation.CenterOwner,Title="Выберите раскладку"};
+    Theme.Dialog(modal,parent,"Surface");
+    var cards=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Rows=1,Margin=new Thickness(10)};
+    modal.Content=cards;
+    var original=tiles.Select(t=>t.Category).ToArray();
+    int choice=-1;
+    try{
+     for(int i=0;i<3;i++){
+      int index=(Variant+i)%Smart.Presets.Length;
+      var plan=index==Variant?draft:drafts.ContainsKey(index)?drafts[index]:Rearrange(index);
+      var card=new DockPanel{Margin=new Thickness(6)};
+      var accept=new Button{Content=Smart.Presets[index],Style=(Style)parent.Resources[typeof(Button)],IsEnabled=plan!=null,Margin=new Thickness(0,0,0,8)};
+      accept.Click+=delegate{choice=index;modal.DialogResult=true;};
+      DockPanel.SetDock(accept,Dock.Top);card.Children.Add(accept);cards.Children.Add(card);
+      if(plan==null){card.Children.Add(new TextBlock{Text="Недостаточно места"});continue;}
+      var byPath=plan.Items.ToDictionary(t=>t.Path,Data.CI);
+      foreach(var tile in tiles){Board.Item entry;if(byPath.TryGetValue(tile.Path,out entry))tile.Category=entry.Group;}
+      card.Children.Add(new Viewbox{Child=Draw(plan.Map())});
+     }
+     modal.ShowDialog();
+    }finally{for(int i=0;i<tiles.Count;i++)tiles[i].Category=original[i];cards.Children.Clear();}
+    if(choice>=0)chooser.SelectedIndex=choice;
+   };
+  }
   Action<bool> render=next=>{
    future=next;before.SetResourceReference(Control.BackgroundProperty,next?"Surface":"Tint");after.SetResourceReference(Control.BackgroundProperty,next?"Tint":"Surface");
    int count=map.Count;
    if(draft!=null){
     map=draft.Map();count=draft.Items.Count(t=>!t.Current.Equals(t.At));
-    foreach(var t in tiles){var edit=draft.Items.FirstOrDefault(k=>Data.CI.Equals(k.Path,t.Path));if(edit!=null)t.Category=next?edit.Group:edit.InitialGroup;}
+    var edits=draft.Items.ToDictionary(k=>k.Path,Data.CI);
+    foreach(var t in tiles){Board.Item edit;if(edits.TryGetValue(t.Path,out edit))t.Category=next?edit.Group:edit.InitialGroup;}
+    repeat.IsEnabled=next&&redo.Count>0;
    }
    title.Text=next?(undo?"Восстановление":"Новая раскладка")+"    ·    "+count:"Текущее расположение";
    var scene=Draw(next?map:null);viewbox.Child=scene;
@@ -165,7 +230,9 @@ partial class DesktopPreview {
   };
   if(Rearrange!=null){
    update=()=>render(true);
-   undoButton.Click+=delegate{if(steps.Count>0){draft=steps.Pop();render(true);description.Text="Предыдущий шаг восстановлен."; }};
+   undoButton.Click+=delegate{if(steps.Count>0){redo.Push(draft);draft=steps.Pop();render(true);description.Text="Предыдущий шаг восстановлен."; }};
+   repeat.Click+=delegate{if(redo.Count>0){steps.Push(draft);draft=redo.Pop();render(true);description.Text="Действие повторено.";}};
+   win.PreviewKeyDown+=(o,e)=>{if(e.Key==System.Windows.Input.Key.Y&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control&&repeat.IsEnabled){repeat.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));e.Handled=true;}};
    win.PreviewKeyDown+=(o,e)=>{if(e.Key==System.Windows.Input.Key.Z&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control&&undoButton.IsEnabled){undoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));e.Handled=true;}};
    highlight.Click+=delegate{ShowGroups=highlight.IsChecked==true;render(true);};
    prev.Click+=delegate{chooser.SelectedIndex=(Variant+Smart.Presets.Length-1)%Smart.Presets.Length;};
@@ -173,7 +240,7 @@ partial class DesktopPreview {
    chooser.SelectionChanged+=delegate{
     int index=chooser.SelectedIndex;if(index==Variant||index<0)return;
     var proposal=Rearrange(index);if(proposal==null){chooser.SelectedIndex=Variant;MessageBox.Show(win,"Недостаточно места для этой схемы.");return;}
-    drafts[Variant]=draft;draft=drafts.ContainsKey(index)?drafts[index]:proposal;steps.Clear();
+    drafts[Variant]=draft;draft=drafts.ContainsKey(index)?drafts[index]:proposal;steps.Clear();redo.Clear();selection.Clear();
     Variant=index;description.Text=Smart.Hints[Variant];
     map=batch.Items.ToDictionary(c=>c.From,c=>c.After,Data.CI);
     render(true);
@@ -183,7 +250,7 @@ partial class DesktopPreview {
   SwitchTheme=night=>{if(Options!=null){Prefs=Options.Frames.Profile(night);render(future);}};
   try{return win.ShowDialog()==true;}
   finally{
-   SwitchTheme=null;viewbox.Child=null;win.Content=null;drafts.Clear();steps.Clear();draft=null;update=null;
+   SwitchTheme=null;viewbox.Child=null;win.Content=null;drafts.Clear();steps.Clear();redo.Clear();selection.Clear();draft=null;update=null;
    tiles.Clear();Rearrange=null;
   }
  }

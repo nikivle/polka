@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.9.5.0")]
+[assembly:AssemblyVersion("1.9.9.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.5 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.9 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -239,8 +239,10 @@ partial class App {
   panel.Children.Add(new TextBlock{Text=item.Name,FontSize=19,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=item.PathName});
   panel.Children.Add(new TextBlock{Text=item.Reason,Margin=new Thickness(0,8,0,16),TextWrapping=TextWrapping.Wrap});
   panel.Children.Add(new TextBlock{Text="Выберите группу или введите своё название",Margin=new Thickness(0,0,0,6)});
-  var combo=new ComboBox{IsEditable=true,ItemsSource=Smart.Groups.Concat(rows.Select(e=>e.Category)).Concat(s.Assigned.Select(a=>a.Group)).Distinct().ToList(),Text=item.Category,Height=34,VerticalContentAlignment=VerticalAlignment.Center};
+  var combo=new ComboBox{IsEditable=true,ItemsSource=Smart.Groups.Concat(s.GroupNames).Concat(rows.Select(e=>e.Category)).Concat(s.Assigned.Select(a=>a.Group)).Distinct().ToList(),Text=item.Category,Height=34,VerticalContentAlignment=VerticalAlignment.Center};
   panel.Children.Add(combo);
+  var pin=new CheckBox{Content="Оставлять значок на месте при сортировке",IsChecked=s.PinnedIcons.Contains(item.PathName,Data.CI),Margin=new Thickness(0,10,0,0)};
+  panel.Children.Add(pin);
   if(item.Suggestions.Length>0){
    var suggestions=new WrapPanel{Margin=new Thickness(0,10,0,0)};
    foreach(var label in item.Suggestions){
@@ -263,6 +265,11 @@ partial class App {
   if(box.ShowDialog()!=true)return;
   var prior=s.Assigned.FirstOrDefault(a=>Data.CI.Equals(a.Path,item.PathName));
   var change=new EditRecord{Path=item.PathName,OldMatch=prior==null?null:prior.Match,NewMatch=clear?null:item.Match,OldGroup=prior==null?null:prior.Group,NewGroup=clear?null:combo.Text.Trim()};
+  bool pinned=pin.IsChecked==true&&!clear;
+  if(pinned!=s.PinnedIcons.Contains(item.PathName,Data.CI)){
+   s.PinnedIcons.RemoveAll(path=>Data.CI.Equals(path,item.PathName));if(pinned)s.PinnedIcons.Add(item.PathName);
+   Persist();Defaults();RefreshFrames(true);
+  }
   if(change.OldGroup==change.NewGroup)return;
   var batch=Actions.Plan(new List<Entry>(),"edit","Изменение группы");batch.Edits.Add(change);
   Actions.Run(batch,false);Board.Commit(s,batch,false);Persist();B("Undo").IsEnabled=true;
@@ -299,7 +306,7 @@ partial class App {
  }
  void Persist(){if(!testing)Data.Save(s,Data.Config);}
  void SaveSettings(){
-  var t=new Settings{TargetDisplay=s.TargetDisplay,Displays=s.Displays,RestoreProfiles=s.RestoreProfiles,Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
+  var t=new Settings{GroupNames=s.GroupNames,PinnedIcons=s.PinnedIcons,TargetDisplay=s.TargetDisplay,Displays=s.Displays,RestoreProfiles=s.RestoreProfiles,Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
   try{using(new Scanner(t,CancellationToken.None)){}Data.Save(t,Data.Config);s=t;Monitor();RefreshFrames(true);Alert("Настройки сохранены.");}catch(Exception ex){Alert(ex.Message);}
  }
  public void Navigate(int id){
@@ -377,7 +384,7 @@ partial class App {
   if(page==0)Smart.Classify(rows,s,Intelligent);
   bulk=true;
   foreach(var e in rows){
-   e.Allowed=!e.Excluded&&(Position?e.Located&&!auto:page==2?e.Missing&&!e.Broken:page==3?!e.Broken:e.Shortcut&&!e.Common);
+   e.Allowed=!e.Excluded&&(Position?e.Located&&!auto&&!s.PinnedIcons.Contains(e.PathName,Data.CI):page==2?e.Missing&&!e.Broken:page==3?!e.Broken:e.Shortcut&&!e.Common);
    e.Check=e.Allowed&&page<2;
   }
   bulk=false;Render();
@@ -408,7 +415,7 @@ partial class App {
   table.Columns[5].Header=Intelligent?"Столбец, ряд":Position?"Порядок · X × Y":page==3?"Порядок":page==2?"Новый ярлык":"Папка";
   var planned=new HashSet<string>(Data.CI);int i=0;
   foreach(var e in shown){
-   e.Plan=e.Allowed?"—":e.Excluded?"Исключение":Position?(auto?"Авторасстановка":"Нет позиции"):page<2?"Общий ярлык":"—";
+   e.Plan=e.Allowed?"—":e.Excluded?"Исключение":Position?(s.PinnedIcons.Contains(e.PathName,Data.CI)?"Закреплено":auto?"Авторасстановка":"Нет позиции"):page<2?"Общий ярлык":"—";
    if(!e.Allowed||!e.Check)continue;
    if(page==3){e.Plan=(++i).ToString("00");continue;}
    if(Position)continue;

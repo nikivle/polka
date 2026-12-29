@@ -45,6 +45,31 @@ class DesktopView:IDisposable {
  Dictionary<string,IntPtr> ids=new Dictionary<string,IntPtr>(StringComparer.OrdinalIgnoreCase);
  public Dictionary<string,XY> Points=new Dictionary<string,XY>(StringComparer.OrdinalIgnoreCase);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string type,string title);
+ [DllImport("user32.dll")]static extern IntPtr GetShellWindow();
+ [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr handle,out uint process);
+ static IntPtr DesktopList(View view){
+  IntPtr window=IntPtr.Zero;
+  try{window=view.GetWindow();}
+  catch(COMException error){if(error.ErrorCode!=unchecked((int)0x800706B5))throw;}
+  if(window!=IntPtr.Zero){
+   var direct=FindWindowEx(window,IntPtr.Zero,"SysListView32",null);
+   if(direct!=IntPtr.Zero)return direct;
+  }
+  // Some Explorer sessions expose the folder view but cannot marshal IShellView.GetWindow.
+  var shell=GetShellWindow();uint owner;
+  if(shell==IntPtr.Zero||GetWindowThreadProcessId(shell,out owner)==0)return IntPtr.Zero;
+  IntPtr worker=IntPtr.Zero;
+  for(int n=0;n<128;n++){
+   IntPtr parent=n==0?shell:(worker=FindWindowEx(IntPtr.Zero,worker,"WorkerW",null));
+   if(parent==IntPtr.Zero)break;
+   var folder=FindWindowEx(parent,IntPtr.Zero,"SHELLDLL_DefView",null);
+   if(folder==IntPtr.Zero)continue;
+   var list=FindWindowEx(folder,IntPtr.Zero,"SysListView32",null);
+   uint pid;
+   if(list!=IntPtr.Zero&&GetWindowThreadProcessId(list,out pid)!=0&&pid==owner)return list;
+  }
+  return IntPtr.Zero;
+ }
  public IntPtr ListHandle;
  public bool Auto;
  public XY Step;
@@ -57,7 +82,7 @@ class DesktopView:IDisposable {
    var sid=new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"); var iid=typeof(Browser).GUID;
    var browser=provider.QueryService(ref sid,ref iid);
    var active=browser.QueryActiveShellView();v=(FolderView)active;
-   ListHandle=FindWindowEx(active.GetWindow(),IntPtr.Zero,"SysListView32",null);
+   ListHandle=DesktopList(active);
    int hr=v.GetAutoArrange(); Marshal.ThrowExceptionForHR(hr); Auto=hr==0;
    v.Spacing(out Step);int n=v.ItemCount(2);
    for(int i=0;i<n;i++){

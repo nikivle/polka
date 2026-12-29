@@ -88,6 +88,22 @@ class Board {
   foreach(var m in members)r.Union(new Rect(m.At.X-s.X*.16,m.At.Y,s.X*.98,s.Y*.92));
   return r;
  }
+ public string Transform(HashSet<string> selection,int dx,int dy,int line,string name){
+  var changing=Items.Where(t=>selection.Contains(t.Path)).OrderBy(t=>t.At.Y).ThenBy(t=>t.At.X).ToList();
+  if(changing.Count==0||changing.Any(t=>!t.CanMove))return "Выберите доступные значки рамкой.";
+  int x=changing.Min(t=>t.At.X),y=changing.Min(t=>t.At.Y);
+  var copy=changing.Select(t=>t.Copy()).ToList();
+  for(int i=0;i<changing.Count;i++){
+   var t=changing[i];
+   if(name!=null)t.Group=name;
+   t.At=line==0?Shift(t.At,dx*Grid.Step.X,dy*Grid.Step.Y):new XY{X=x+(line==1?i*Grid.Step.X:0),Y=y+(line==2?i*Grid.Step.Y:0)};
+  }
+  if(changing.Any(t=>!Inside(t.At)||Items.Any(o=>o!=t&&Near(o.At,t.At))||Overlaps(t.Group))){
+   for(int i=0;i<changing.Count;i++){changing[i].At=copy[i].At;changing[i].Group=copy[i].Group;}
+   return "Недостаточно места или пересечение с другой группой.";
+  }
+  return null;
+ }
  public string Resize(string group,int delta){
   var members=Items.Where(t=>t.Group==group).OrderBy(t=>t.At.Y).ThenBy(t=>t.At.X).ToList();
   if(members.Count<2||members.Any(t=>!t.CanMove))return "Выберите всю группу из двух или более значков.";
@@ -208,6 +224,7 @@ class Board {
    if(old!=null&&old.Position.Equals(t.At)&&old.Group==t.Group&&t.InitialGroup==t.Group)continue;
    b.Edits.Add(new EditRecord{Path=t.Path,OldMatch=assigned==null?null:assigned.Match,NewMatch=t.Match,OldCell=old,NewCell=new SavedCell{Path=t.Path,Profile=Profile,Group=t.Group,Position=t.At},OldGroup=assigned==null?null:assigned.Group,NewGroup=t.Group!=t.InitialGroup?t.Group:(assigned==null?null:assigned.Group)});
   }
+  if(b.Items.Count==0&&b.Edits.Count>0)b.Kind="edit";
  }
  public static void Commit(Settings s,Batch b,bool undo){
   foreach(var edit in b.Edits){

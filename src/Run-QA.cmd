@@ -8,32 +8,42 @@ set "wpf=/r:%fx%\WPF\WindowsBase.dll /r:%fx%\WPF\PresentationCore.dll /r:%fx%\WP
 set "src=App.cs Theme.cs Update.cs Actions.cs Core.cs Watcher.cs Layout.cs Preview.cs Smart.cs Board.cs Frames.cs Editor.cs Overlay.cs"
 if /i "%~1"=="ci" (
  call :compile UpdateTests Shell.cs
+ if not errorlevel 0 exit /b 2
  if errorlevel 1 exit /b 2
  UpdateTests.exe
+ if not errorlevel 0 exit /b 1
  if errorlevel 1 exit /b 1
  call :compile Extra Shell.cs
+ if not errorlevel 0 exit /b 2
  if errorlevel 1 exit /b 2
  call :compile Sim
+ if not errorlevel 0 exit /b 2
  if errorlevel 1 exit /b 2
  Extra.exe
+ if not errorlevel 0 exit /b 1
  if errorlevel 1 exit /b 1
  Sim.exe
+ if not errorlevel 0 exit /b 1
  if errorlevel 1 exit /b 1
  exit /b 0
 )
 for %%i in (Baseline Test UpdateTests Extra Stress Labels) do (
  call :compile %%i Shell.cs
+ if not errorlevel 0 exit /b 2
  if errorlevel 1 exit /b 2
 )
 call :compile Sim
+if not errorlevel 0 exit /b 2
 if errorlevel 1 exit /b 2
 set "rc=0"
 for %%i in (Baseline Test UpdateTests Extra Sim Stress Labels) do (
  echo === %%i ===
  ".\%%i.exe"
+ if not errorlevel 0 set "rc=1"
  if errorlevel 1 set "rc=1"
 )
 ".\Baseline.exe" verify
+if not errorlevel 0 set "rc=1"
 if errorlevel 1 set "rc=1"
 echo Check summary lines and FAIL entries. Exit code %rc%.
 exit /b %rc%

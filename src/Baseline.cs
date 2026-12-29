@@ -12,12 +12,15 @@ class Baseline{
  [STAThread]static void Main(string[] args){
  SetProcessDPIAware();Console.OutputEncoding=Encoding.UTF8;
  var s=new Settings();using(var d=new DesktopView()){
+ if(d.ListHandle==IntPtr.Zero)throw new InvalidOperationException("Desktop icon window unavailable");
+ Console.WriteLine("Desktop icon window found");
  var items=new List<Entry>();Smart.Inventory(items,d,s);Smart.Classify(items,s,true);
  Console.WriteLine("visible "+d.Points.Count+" scanned "+items.Count+" shortcuts "+items.Count(e=>e.Shortcut)+" groups "+items.GroupBy(e=>e.Category).Count()+" auto "+d.Auto);
  var sig=H(DesktopFrames.Fingerprint(new GridLayout(d)));
  var names=H(String.Join("\n",d.Points.Keys.OrderBy(k=>k)));
  var storage=H(Directory.Exists(Data.Home)?String.Join("\n",Directory.GetFiles(Data.Home,"*",SearchOption.AllDirectories).OrderBy(k=>k).Select(k=>k+new FileInfo(k).LastWriteTimeUtc.Ticks+new FileInfo(k).Length)):"");
- var f="control.txt";if(args.Length==0)File.WriteAllLines(f,new[]{sig,names,storage});else{var a=File.ReadAllLines(f); Console.WriteLine("positions="+(a[0]==sig)+" paths="+(a[1]==names)+" settings+history="+(a[2]==storage));}
+ var f="control.txt";if(args.Length==0)File.WriteAllLines(f,new[]{sig,names,storage});else{var a=File.ReadAllLines(f); Console.WriteLine("positions="+(a[0]==sig)+" paths="+(a[1]==names)+" settings+history="+(a[2]==storage));
+ if(a[0]!=sig||a[1]!=names||a[2]!=storage)Environment.ExitCode=1;}
  if(args.Length>0)return;
  var g=new GridLayout(d);Console.WriteLine("area "+g.Area+" step "+g.Step);
  var sets=new HashSet<string>();int success=0;

@@ -24,7 +24,7 @@ public class Workspace {
  }
  internal Batch Restore(Dictionary<string,XY> points,IEnumerable<Entry> rows,Settings s){
   var b=Actions.Plan(new List<Entry>(),"position","Профиль · "+Name);
-  var lookup=rows.Where(t=>!t.Excluded).ToDictionary(t=>t.PathName,Data.CI);
+  var lookup=rows.Where(t=>!t.Excluded&&!s.PinnedIcons.Contains(t.PathName,Data.CI)).ToDictionary(t=>t.PathName,Data.CI);
   foreach(var cell in Layout){
    XY current;Entry e;
    if(!points.TryGetValue(cell.Path,out current)||!lookup.TryGetValue(cell.Path,out e))continue;
@@ -39,6 +39,7 @@ public class Workspace {
  }
 }
 public class Settings {
+ public List<string> GroupNames=new List<string>(),PinnedIcons=new List<string>();
  public string TargetDisplay;
  public List<DisplayRule> Displays=new List<DisplayRule>();
  public List<string> RestoreProfiles=new List<string>();

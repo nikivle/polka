@@ -1,5 +1,13 @@
 # Changes · Изменения
 
+## 1.9.9
+
+- Recover the desktop icon window when Explorer cannot return its handle. Detect abnormal test exits.
+- Восстановлен доступ к окну значков при ошибке Проводника. Проверки учитывают аварийное завершение процессов.
+
+- Select and align multiple icons, compare layouts, zoom and redo changes. Keep individual icons in place.
+- Выделение и выравнивание нескольких значков, сравнение вариантов, масштаб, повтор правок и закрепление значков.
+
 ## 1.9.5
 
 - Plan layouts per display and optionally restore positions when a saved monitor configuration returns.

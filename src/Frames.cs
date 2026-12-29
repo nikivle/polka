@@ -287,12 +287,12 @@ partial class App {
   bool night=s.Frames.Separate&&dark;
   var draft=s.Frames.Profile(dark);
   draft.Separate=s.Frames.Separate;draft.EditingDark=night;
-  var groups=liveGroups.AsEnumerable();
+  var groups=liveGroups.Concat(s.GroupNames);
   if(!s.Frames.Enabled||liveGroups.Length==0){
    try{
     using(var view=new DesktopView()){
      var inventory=new List<Entry>();Smart.Inventory(inventory,view,s);Smart.Classify(inventory,s,true);
-     groups=inventory.Select(row=>row.Category).Distinct().ToArray();
+     groups=inventory.Select(row=>row.Category).Concat(s.GroupNames).Distinct().ToArray();
     }
    }catch(Exception ex){LogError(ex);}
   }
@@ -328,7 +328,7 @@ partial class App {
     if(!force&&!repaintPending&&frames.Host==view.ListHandle&&frames.Healthy&&frames.Signature==DesktopFrames.Fingerprint(gridNow))return;
     var live=new List<Entry>();Smart.Inventory(live,view,s);Smart.Classify(live,s,true);
     liveGroups=live.Select(t=>t.Category).Distinct().ToArray();
-    var movable=new HashSet<string>(live.Where(t=>!t.Excluded&&t.Located).Select(t=>t.PathName),Data.CI);
+    var movable=new HashSet<string>(live.Where(t=>!t.Excluded&&t.Located&&!s.PinnedIcons.Contains(t.PathName,Data.CI)).Select(t=>t.PathName),Data.CI);
     var board=new Board(gridNow,live,movable,s.Variant,s.Space,false);
     var prefs=s.Frames.Profile(dark);
     if(!force&&!repaintPending&&!view.Auto&&previousDesktop!=null&&frames.Host==view.ListHandle){
@@ -549,6 +549,11 @@ partial class App {
   };
   add("Применить").Click+=delegate{if(list.SelectedIndex>=0){selectedProfile=list.SelectedIndex;box.DialogResult=true;}};
   add("Удалить").Click+=delegate{int i=list.SelectedIndex;if(i>=0&&MessageBox.Show(box,"Удалить профиль «"+s.Workspaces[i].Name+"»?","Профили",MessageBoxButton.YesNo)==MessageBoxResult.Yes){s.RestoreProfiles.Remove(s.Workspaces[i].Name);s.Workspaces.RemoveAt(i);Persist();reload();SetupProfiles();}};
+  add("Создать группу").Click+=delegate{
+   string label=name.Text.Trim();
+   if(label.Length==0||s.GroupNames.Contains(label,Data.CI)){name.Focus();return;}
+   s.GroupNames.Add(label);Persist();MessageBox.Show(box,"Группа «"+label+"» доступна в предпросмотре и при выборе группы значка.");
+  };
   add("Презентация").Click+=delegate{presentation=true;box.DialogResult=true;};
   var icon=new CheckBox{Content="Сворачивать в область уведомлений",IsChecked=s.Tray,Margin=new Thickness(0,10,0,8)};
   var hot=new CheckBox{Content="Ctrl + Alt + 1…9 для первых девяти профилей",IsChecked=s.Shortcuts};
