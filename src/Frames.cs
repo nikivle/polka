@@ -262,6 +262,7 @@ partial class App {
    int index=wp.ToInt32()-4700;
    w.Dispatcher.BeginInvoke(new Action(()=>OpenProfile(index)));handled=true;
   }
+  if(message==0x7E||message==0x2E0){displayDelay.Stop();displayDelay.Start();}
   if(message==0x7E||(shellStarted!=0&&message==shellStarted))frames.Schedule();
   return IntPtr.Zero;
  }
@@ -426,12 +427,65 @@ partial class App {
    screens.Add(f);f.Show();
   }
  }
+ readonly DispatcherTimer displayDelay=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
+ string activeScreen;
+ void DisplayChanged(){
+  displayDelay.Stop();
+  if(!w.IsLoaded)return;
+  if(busy||!w.IsEnabled||frames.Dragging){displayDelay.Start();return;}
+  string key=DisplayKey();bool changed=key!=activeScreen;activeScreen=key;
+  Show("Displays",page==0&&System.Windows.Forms.Screen.AllScreens.Length>1);
+  previousDesktop=null;
+  var profile=s.Workspaces.FirstOrDefault(p=>p.Screen==key&&s.RestoreProfiles.Contains(p.Name));
+  if(changed&&profile!=null&&screens.Count==0){
+   try{
+    using(var desk=new DesktopView()){
+     if(!desk.Auto){
+      var batch=profile.Restore(desk.Points,ProfileRows(desk),s);
+      batch.Edits.Clear();
+      if(batch.Items.Count>0){
+       var layout=new GridLayout(desk);
+       var affected=new HashSet<string>(batch.Items.Select(c=>c.From),Data.CI);
+       var free=desk.Points.Where(p=>!affected.Contains(p.Key)).Select(p=>p.Value).ToList();
+       if(batch.Items.All(c=>layout.ContainsCell(c.After)&&!free.Any(p=>Math.Abs(c.After.X-p.X)<layout.Step.X&&Math.Abs(c.After.Y-p.Y)<layout.Step.Y)))Actions.Run(batch,false);
+      }
+     }
+    }
+   }catch(Exception ex){L("WatchStatus").Text="Проверьте профиль экранов";LogError(ex);}
+  }
+  RefreshFrames(true);if(page==0)Scan();
+ }
+ void ChooseDisplay(){
+  if(grid==null||grid.Screens.Length<2)return;
+  var box=new Window{Owner=w,Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Title="Расположение на экранах",FontFamily=w.FontFamily,FontSize=14};
+  Theme.Dialog(box,w,"Surface");
+  var root=new StackPanel{Margin=new Thickness(22)};box.Content=root;
+  var groups=new[]{""}.Concat(rows.Select(x=>x.Category).Where(x=>!String.IsNullOrEmpty(x)).Distinct().OrderBy(x=>x)).ToArray();
+  var group=new ComboBox{ItemsSource=groups.Select(g=>g==""?"По умолчанию для всех групп":g).ToList(),Height=36};
+  var display=new ComboBox{Height=36,Margin=new Thickness(0,10,0,10)};
+  root.Children.Add(group);root.Children.Add(display);
+  root.Children.Add(new TextBlock{Text="В умной раскладке настройка отдельной группы важнее общей. Автовыбор оставляет группу там, где больше её значков. Проверьте результат в предпросмотре.",TextWrapping=TextWrapping.Wrap});
+  group.SelectionChanged+=delegate{
+   var rule=s.Displays.FirstOrDefault(t=>t.Group==groups[group.SelectedIndex]);
+   var device=group.SelectedIndex==0?s.TargetDisplay:rule==null?null:rule.Device;
+   display.ItemsSource=new[]{group.SelectedIndex==0?"Автовыбор":"Как для всех групп"}.Concat(grid.Screens.Select((r,i)=>"Экран "+(i+1)+"   ·   "+r.Width+" × "+r.Height+(i==0?"   ·   основной":""))).ToList();
+   display.SelectedIndex=Array.IndexOf(grid.Devices,device)+1;
+  };group.SelectedIndex=0;
+  var apply=new Button{Content="Сохранить выбор",HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0),Style=(Style)w.Resources["Primary"]};
+  root.Children.Add(apply);apply.Click+=delegate{box.DialogResult=true;};
+  if(box.ShowDialog()!=true)return;
+  string name=groups[group.SelectedIndex],target=display.SelectedIndex<=0?null:grid.Devices[display.SelectedIndex-1];
+  if(name=="")s.TargetDisplay=target;
+  else{s.Displays.RemoveAll(x=>x.Group==name);if(target!=null)s.Displays.Add(new DisplayRule{Group=name,Device=target});}
+  Persist();Replan();
+ }
  void InitProfiles(){
   B("Profiles").Click+=delegate{if(!busy)Profiles();};
   if(testing)return;
+  activeScreen=DisplayKey();displayDelay.Tick+=delegate{DisplayChanged();};
   SetupProfiles();
   w.StateChanged+=delegate{if(w.WindowState==WindowState.Minimized&&tray!=null)w.Hide();};
-  w.Closed+=delegate{CloseScreens();ReleaseProfiles();};
+  w.Closed+=delegate{displayDelay.Stop();CloseScreens();ReleaseProfiles();};
  }
  List<Entry> ProfileRows(DesktopView desktop){
   var live=new List<Entry>();Smart.Inventory(live,desktop,s);Smart.Classify(live,s,true);return live;
@@ -458,6 +512,19 @@ partial class App {
   root.Children.Add(new TextBlock{Text="Сохранённые рабочие столы",FontSize=20,FontWeight=FontWeights.SemiBold});
   root.Children.Add(new TextBlock{Text="Сохраните текущее расположение значков и групп. Применённый профиль можно отменить в истории.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,14)});
   var list=new ComboBox{Height=35};root.Children.Add(list);
+  var automatic=new CheckBox{Content="Вернуть позиции при повторном подключении экранов",Margin=new Thickness(0,10,0,4)};
+  root.Children.Add(automatic);
+  list.SelectionChanged+=delegate{
+   var current=list.SelectedIndex<0?null:s.Workspaces[list.SelectedIndex];
+   automatic.IsEnabled=current!=null;automatic.IsChecked=current!=null&&s.RestoreProfiles.Contains(current.Name);
+  };
+  automatic.Click+=delegate{
+   if(list.SelectedIndex<0)return;
+   var current=s.Workspaces[list.SelectedIndex];
+   foreach(var p in s.Workspaces.Where(x=>x.Screen==current.Screen))s.RestoreProfiles.Remove(p.Name);
+   if(automatic.IsChecked==true)s.RestoreProfiles.Add(current.Name);
+   Persist();
+  };
   var name=new TextBox{Height=34,MaxLength=38,Margin=new Thickness(0,8,0,10),ToolTip="Название нового профиля",Text="Работа"};
   root.Children.Add(name);
   Action reload=delegate{
@@ -475,13 +542,13 @@ partial class App {
     using(var desk=new DesktopView()){
      var profile=Workspace.Capture(label,s,ProfileRows(desk),DisplayKey());
      if(profile.Layout.Count==0)throw new InvalidOperationException("Нет видимых значков.");
-     if(i<0)s.Workspaces.Add(profile);else s.Workspaces[i]=profile;
+     if(i<0)s.Workspaces.Add(profile);else{s.RestoreProfiles.Remove(s.Workspaces[i].Name);s.Workspaces[i]=profile;}
     }
     Persist();reload();if(i>=0)list.SelectedIndex=i;SetupProfiles();
    }catch(Exception ex){MessageBox.Show(box,ex.Message);}
   };
   add("Применить").Click+=delegate{if(list.SelectedIndex>=0){selectedProfile=list.SelectedIndex;box.DialogResult=true;}};
-  add("Удалить").Click+=delegate{int i=list.SelectedIndex;if(i>=0&&MessageBox.Show(box,"Удалить профиль «"+s.Workspaces[i].Name+"»?","Профили",MessageBoxButton.YesNo)==MessageBoxResult.Yes){s.Workspaces.RemoveAt(i);Persist();reload();SetupProfiles();}};
+  add("Удалить").Click+=delegate{int i=list.SelectedIndex;if(i>=0&&MessageBox.Show(box,"Удалить профиль «"+s.Workspaces[i].Name+"»?","Профили",MessageBoxButton.YesNo)==MessageBoxResult.Yes){s.RestoreProfiles.Remove(s.Workspaces[i].Name);s.Workspaces.RemoveAt(i);Persist();reload();SetupProfiles();}};
   add("Презентация").Click+=delegate{presentation=true;box.DialogResult=true;};
   var icon=new CheckBox{Content="Сворачивать в область уведомлений",IsChecked=s.Tray,Margin=new Thickness(0,10,0,8)};
   var hot=new CheckBox{Content="Ctrl + Alt + 1…9 для первых девяти профилей",IsChecked=s.Shortcuts};

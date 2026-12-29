@@ -41,8 +41,24 @@ class Sim{
   C(next.DroppedInto(board,prefs)==null,"no learning from multi-icon changes");
   C(board.Snap("G",-1,1)==null&&board.Items[0].At.Y==124,"snap to nearby free column");
  }
+ static void Monitors(){
+  var left=new System.Drawing.Rectangle(0,240,1280,720);
+  var right=new System.Drawing.Rectangle(1280,0,1920,1040);
+  var row=new Entry{Name="Test",Category="Work",PathName="First",Point=new XY{X=18,Y=245}};
+  var second=new Entry{Name="Test2",Category="Play",PathName="Second",Point=new XY{X=1298,Y=12}};
+  var items=new List<Entry>{row,second};
+  var g=new GridLayout(System.Drawing.Rectangle.Union(left,right),new XY{X=94,Y=120},items.ToDictionary(e=>e.PathName,e=>e.Point));
+  g.Screens=new[]{right,left};g.Devices=new[]{"A","B"};
+  var s=new Settings();
+  C(!g.ContainsCell(new XY{X=100,Y=10})&&!g.ContainsCell(new XY{X=1250,Y=270}),"monitor gap and boundary");
+  C(Board.Plan(g,items,s,0)&&row.NewPoint.X<1280&&second.NewPoint.X>=1280,"keep groups on separate screens");
+  s.TargetDisplay="A";s.Displays.Add(new DisplayRule{Group="Play",Device="B"});
+  C(Board.Plan(g,items,s,0)&&row.NewPoint.X>=1280&&second.NewPoint.X<1280,"switch groups between monitors");
+  s.TargetDisplay="detached";s.Displays.Clear();
+  C(g.Arrange(items,s)&&row.NewPoint.X<1280&&second.NewPoint.X>=1280,"compact layout after disconnect");
+ }
  static void Positions(){
- FrameGestures();
+ Monitors();FrameGestures();
  var m=DesktopView.store;
  rows=Enumerable.Range(0,3).Select(i=>new Entry{PathName="demo"+i,Point=P(i),NewPoint=P(i,1),Category="Test"}).ToList();
  foreach(var e in rows)m[e.PathName]=e.Point;

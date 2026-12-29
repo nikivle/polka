@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 public class Assignment { public string Path,Group,Match; }
+public class DisplayRule{public string Group,Device;}
 public class Workspace {
  public string Name,Screen;
  public int Variant,Space;
@@ -38,6 +39,9 @@ public class Workspace {
  }
 }
 public class Settings {
+ public string TargetDisplay;
+ public List<DisplayRule> Displays=new List<DisplayRule>();
+ public List<string> RestoreProfiles=new List<string>();
  public List<Workspace> Workspaces=new List<Workspace>();
  public bool Shortcuts,Tray;
  public bool AutomaticUpdates;

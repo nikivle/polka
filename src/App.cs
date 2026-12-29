@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.9.1.0")]
+[assembly:AssemblyVersion("1.9.5.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.1 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.9.5 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -163,6 +163,7 @@ partial class App {
   TBox("Query").KeyDown+=(o,e)=>{if(e.Key==Key.Enter&&!busy)Scan();};
   B("Browse").Click+=delegate{Browse();SearchHint();ResetSearch();};
   B("Find").Click+=delegate{Scan();};
+  B("Displays").Click+=delegate{if(!busy&&page==0)ChooseDisplay();};
   B("Health").Click+=delegate{if(!busy&&page==0)Diagnose();};
   B("Snap").Click+=delegate{int n=Actions.Snapshot(rows);Alert(n>0?"Сохранено позиций: "+n+". Восстановление доступно в истории.":"Нет доступных позиций.");};
   B("Refresh").Click+=delegate{if(busy)cts.Cancel();else Scan();};
@@ -298,7 +299,7 @@ partial class App {
  }
  void Persist(){if(!testing)Data.Save(s,Data.Config);}
  void SaveSettings(){
-  var t=new Settings{Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
+  var t=new Settings{TargetDisplay=s.TargetDisplay,Displays=s.Displays,RestoreProfiles=s.RestoreProfiles,Workspaces=s.Workspaces,Tray=s.Tray,Shortcuts=s.Shortcuts,AutomaticUpdates=s.AutomaticUpdates,Look=s.Look,Eco=K("Eco").IsChecked==true,Frames=s.Frames,Assigned=s.Assigned,Variant=s.Variant,Space=s.Space,Blocks=s.Blocks,Gap=s.Gap,Corner=s.Corner,Direction=s.Direction,AutoDesk=K("AutoDesk").IsChecked==true,AutoStart=K("AutoStart").IsChecked==true,Mode=s.Mode,Sort=s.Sort,Reverse=s.Reverse,Date=C("Date").SelectedIndex,IncludeCommon=K("Common").IsChecked==true,Subfolders=K("Deep").IsChecked==true,HideTools=K("HideTools").IsChecked==true,Rules=TBox("Rules").Text,Exclude=TBox("Exclude").Text};
   try{using(new Scanner(t,CancellationToken.None)){}Data.Save(t,Data.Config);s=t;Monitor();RefreshFrames(true);Alert("Настройки сохранены.");}catch(Exception ex){Alert(ex.Message);}
  }
  public void Navigate(int id){
@@ -311,7 +312,7 @@ partial class App {
    nav[i].FontWeight=i==page?FontWeights.SemiBold:FontWeights.Normal;
   }
   L("Heading").Text=names[id];L("Subhead").Text=labels[id];
-  Show("Health",id==0);Show("Snap",id==0);Show("Main",id<4);Show("Prefs",id==5);Show("History",id==4);Show("Refresh",id<4);Show("Undo",id<4);
+  Show("Displays",id==0&&Forms.Screen.AllScreens.Length>1);Show("Health",id==0);Show("Snap",id==0);Show("Main",id<4);Show("Prefs",id==5);Show("History",id==4);Show("Refresh",id<4);Show("Undo",id<4);
   Show("ScanBox",id==2);Show("Banner",id!=2);
   B("Undo").IsEnabled=Actions.History(false).Any();
   if(id==5){
@@ -428,7 +429,7 @@ partial class App {
   info=Position?(auto?"Отключите «Вид → Упорядочить значки автоматически» на рабочем столе.":viewError!=""?viewError:"Изменятся только места выбранных значков. Файлы останутся на месте."):
     page==0?"Личные ярлыки попадут в папку «Полка». Общие останутся на месте.":page==1?"Перемещение в «Полка · Категория». Общие и закреплённые элементы не сортируются.":page==2?"Выберите файлы. На рабочем столе появятся ярлыки, оригиналы останутся на месте.":"Порядок в файле совпадёт со списком. Настройки Windows не изменятся.";
   if(Compact&&!auto&&viewError==""){
-   info=!fits?"Недостаточно мест на основном экране. Уменьшите отступ или выберите меньше ярлыков.":s.Sort==0?"Сетка основного экрана. Остальные объекты остаются на месте.":"Применяется на основном экране. Отступы доступны при сортировке по категориям.";
+   info=!fits?"Недостаточно мест на экране. Уменьшите отступ или выберите меньше ярлыков.":s.Sort==0?"Сетка выбранного экрана. Остальные объекты остаются на месте.":"Отступы доступны при сортировке по категориям.";
   }
   if(Intelligent&&!auto&&viewError==""){
    int uncertain=selected.Count(e=>e.Category=="Разобрать");

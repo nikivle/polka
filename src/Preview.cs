@@ -79,6 +79,10 @@ partial class DesktopPreview {
   var gradient=new LinearGradientBrush(Color.FromRgb(34,47,83),Color.FromRgb(19,26,54),43);
   gradient.GradientStops.Insert(1,new GradientStop(Color.FromRgb(46,58,105),.48));
   var scene=new Canvas{Width=a.Width,Height=a.Height,ClipToBounds=true,Background=gradient};
+  if(layout.Screens.Length>1)foreach(var screen in layout.Screens){
+   var edge=new Border{BorderBrush=Ink("#80B9D9FF"),BorderThickness=new Thickness(3),Width=screen.Width,Height=screen.Height,IsHitTestVisible=false};
+   Canvas.SetLeft(edge,screen.X-a.X);Canvas.SetTop(edge,screen.Y-a.Y);scene.Children.Add(edge);
+  }
   if(ShowGroups&&changes!=null)DrawGroups(scene,changes);
   foreach(var t in tiles){
    XY p=t.Pt;if(changes!=null&&changes.ContainsKey(t.Path))p=changes[t.Path];
@@ -116,7 +120,7 @@ partial class DesktopPreview {
   DockPanel.SetDock(tabs,Dock.Right);top.Children.Add(tabs);
   var header=new StackPanel();
   var title=new TextBlock{FontSize=23,FontWeight=FontWeights.SemiBold};header.Children.Add(title);
-  header.Children.Add(new TextBlock{Text="Основной экран   ·   "+layout.Area.Width+" × "+layout.Area.Height+"   ·   Наведите на значок, чтобы увидеть название и позицию.",FontSize=13,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
+  header.Children.Add(new TextBlock{Text="Экраны · "+layout.Screens.Length+"   ·   "+layout.Area.Width+" × "+layout.Area.Height+"   ·   Наведите на значок, чтобы увидеть название и позицию.",FontSize=13,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
   top.Children.Add(header);
   var bottom=new DockPanel{Margin=new Thickness(0,16,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
   var action=new Button{Content=undo?"Восстановить":"Применить",Style=(Style)parent.Resources["Primary"],Margin=new Thickness(10,0,0,0)};

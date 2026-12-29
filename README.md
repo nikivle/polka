@@ -23,7 +23,7 @@ Windows 10 and 11 · .NET Framework 4.8 · Russian interface · No installer. Th
 2. Select **Умная раскладка** and open **Предпросмотр**. Compare 12 layouts, drag icons between groups and move groups by their labels.
 3. Click **Применить** to accept, or **Назад** to discard the preview. Use **История** to restore saved positions.
 
-Smart layouts move icons on the primary screen. Classification uses local rules and remembers manual corrections. Separate folder and auto-sort modes can move personal shortcuts into folders. Automatic sorting starts disabled. Start and taskbar layouts are exported for use with Windows policies.
+Smart layouts move icons on the selected displays. Classification uses local rules and remembers manual corrections. Separate folder and auto-sort modes can move personal shortcuts into folders. Automatic sorting starts disabled. Start and taskbar layouts are exported for use with Windows policies.
 
 ## Make the desktop your own
 

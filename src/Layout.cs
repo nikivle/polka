@@ -8,16 +8,36 @@ using System.Drawing;
 // All positions use desktop folder view pixels, including the offsets of secondary monitors.
 partial class GridLayout {
  public Rectangle Area;
+ public Rectangle[] Screens;
+ public string[] Devices;
+ internal int ScreenAt(XY p){
+  int i=Array.FindIndex(Screens,r=>r.Contains(p.X,p.Y));
+  return Math.Max(0,i);
+ }
+ internal bool ContainsCell(XY p){
+  return Screens.Any(area=>p.X>=area.Left&&p.Y>=area.Top&&p.X+Step.X*.77<=area.Right&&p.Y+Step.Y*.86<=area.Bottom);
+ }
+ internal GridLayout Part(int index,HashSet<string> moving){
+  var area=Screens[index];
+  return new GridLayout(area,Step,Points.Where(k=>!moving.Contains(k.Key)||ScreenAt(k.Value)==index).ToDictionary(k=>k.Key,k=>k.Value,Data.CI));
+ }
+ internal int Destination(Settings s,string group,IEnumerable<Entry> entries){
+  var rule=s.Displays.FirstOrDefault(x=>x.Group==group);
+  int dest=Array.IndexOf(Devices,rule==null?s.TargetDisplay:rule.Device);
+  return dest>=0?dest:entries.GroupBy(e=>ScreenAt(e.Point)).OrderByDescending(x=>x.Count()).ThenBy(x=>x.Key).First().Key;
+ }
+
  public XY Step;
  public Dictionary<string,XY> Points;
  public GridLayout(DesktopView view){
-  var r=Screen.PrimaryScreen.WorkingArea;
-  var virtualBounds=SystemInformation.VirtualScreen;
-  r.Offset(-virtualBounds.Left,-virtualBounds.Top);
-  Area=r; Step=view.Step;Points=view.Points;
+  var all=Screen.AllScreens.OrderByDescending(x=>x.Primary).ThenBy(x=>x.DeviceName).ToArray();
+  var bounds=SystemInformation.VirtualScreen;
+  Devices=all.Select(x=>x.DeviceName).ToArray();
+  Screens=all.Select(x=>{var r=x.WorkingArea;r.Offset(-bounds.Left,-bounds.Top);return r;}).ToArray();
+  Area=Screens.Aggregate(Rectangle.Union); Step=view.Step;Points=view.Points;
  }
  internal GridLayout(Rectangle area,XY step,Dictionary<string,XY> pts){
-  Area=area;Step=step;Points=pts;
+  Area=area;Step=step;Points=pts;Screens=new[]{area};Devices=new[]{"primary"};
  }
  int Origin(bool horizontal){
   var start=horizontal?Area.Left:Area.Top;
@@ -28,6 +48,14 @@ partial class GridLayout {
  }
  public bool Arrange(List<Entry> rows,Settings s){
   if(rows.Count==0)return true;
+  if(Screens.Length>1){
+   var allMoving=new HashSet<string>(rows.Select(e=>e.PathName),Data.CI);
+   foreach(var set in rows.GroupBy(e=>Array.IndexOf(Devices,s.TargetDisplay)<0?ScreenAt(e.Point):Array.IndexOf(Devices,s.TargetDisplay))){
+    var local=Part(set.Key,allMoving);
+    if(!local.Arrange(set.ToList(),s))return false;
+   }
+   return true;
+  }
   if(Step.X<16||Step.Y<16)return false;
   var moving=new HashSet<string>(rows.Select(e=>e.PathName),Data.CI);
   var fixedPoints=Points.Where(p=>!moving.Contains(p.Key)).Select(p=>p.Value).ToList();

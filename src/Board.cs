@@ -61,7 +61,7 @@ class Board {
  public GridLayout Grid;
  public string Profile;
  public static string Key(GridLayout g,int variant,int space){
-  return variant+"-"+space+"-"+g.Area+"-"+g.Step;
+  return variant+"-"+space+"-"+g.Area+"-"+g.Step+(g.Screens.Length>1?"-"+String.Join("|",g.Screens.Select(x=>x.ToString())):"");
  }
  public Board(GridLayout g,IEnumerable<Entry> entries,HashSet<string> movable,int variant,int space,bool proposed){
   Grid=g;Profile=Key(g,variant,space);
@@ -80,8 +80,7 @@ class Board {
  public bool Changed{get{return Items.Any(t=>t.At.X!=t.Initial.X||t.At.Y!=t.Initial.Y||t.Group!=t.InitialGroup);}}
  public static XY Shift(XY p,int dx,int dy){return new XY{X=p.X+dx,Y=p.Y+dy};}
  public bool Inside(XY p){
-  var area=Grid.Area;var s=Grid.Step;
-  return p.X>=area.Left&&p.Y>=area.Top&&p.X+s.X*.77<=area.Right&&p.Y+s.Y*.86<=area.Bottom;
+  return Grid.ContainsCell(p);
  }
  public bool Near(XY a,XY b){return Math.Abs(a.X-b.X)<Grid.Step.X&&Math.Abs(a.Y-b.Y)<Grid.Step.Y;}
  public Rect Box(IEnumerable<Item> members){
@@ -245,7 +244,21 @@ class Board {
  }
  public static bool Plan(GridLayout grid,List<Entry> rows,Settings s,int variant){
   if(rows.Count==0)return true;
-  var profile=Key(grid,variant,s.Space);
+  if(grid.Screens.Length>1){
+   var moving=new HashSet<string>(rows.Select(e=>e.PathName),Data.CI);
+   var grouped=rows.GroupBy(e=>e.Category).GroupBy(group=>grid.Destination(s,group.Key,group));
+   foreach(var set in grouped){
+    var local=grid.Part(set.Key,moving);var portion=set.SelectMany(g=>g).ToList();
+    foreach(var e in portion)if(!local.Points.ContainsKey(e.PathName))local.Points[e.PathName]=e.Point;
+    if(!PlanSingle(local,portion,s,variant,Key(grid,variant,s.Space)))return false;
+    foreach(var e in portion)e.Plan="Э"+(set.Key+1)+" · "+e.Plan;
+   }
+   return true;
+  }
+  return PlanSingle(grid,rows,s,variant,Key(grid,variant,s.Space));
+ }
+ static bool PlanSingle(GridLayout grid,List<Entry> rows,Settings s,int variant,string fullKey){
+  var profile=fullKey;
   var stored=s.Frames.Cells.Where(c=>c.Profile==profile).ToDictionary(c=>c.Path,Data.CI);
   if(stored.Count==0)return grid.Tasks(rows,variant,s.Space);
   var byPath=rows.ToDictionary(e=>e.PathName,Data.CI);

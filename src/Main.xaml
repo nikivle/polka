@@ -115,7 +115,7 @@
  <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,23">
  <Button Name="Profiles" Content="Мои профили" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="10,0" Height="29" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderThickness="0"/>
  <TextBlock Name="WatchStatus" Style="{StaticResource Small}" Foreground="{DynamicResource Link}" Margin="0,0,0,15"/>
- <TextBlock Text="ПОЛКА   /   1.9.1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
+ <TextBlock Text="ПОЛКА   /   1.9.5" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
  <StackPanel>
  <TextBlock Text="ОРГАНИЗАЦИЯ" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" FontSize="11" Margin="12,0,0,10"/>
  <StackPanel Name="Menu"/>
@@ -203,6 +203,7 @@
  </DataGrid.Columns></DataGrid>
  <TextBlock Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" MaxWidth="530"/>
  <DockPanel Grid.Row="2" Margin="16,9,16,11">
+ <Button Name="Displays" Content="Экраны" Height="29" FontSize="13" BorderThickness="0" Padding="6,0" Foreground="{DynamicResource Link}" DockPanel.Dock="Right"/>
  <Button Name="Health" Content="Диагностика" Height="29" FontSize="13" BorderThickness="0" Padding="6,0" Margin="4,0,8,0" Foreground="{DynamicResource Link}" DockPanel.Dock="Right"/>
  <Button Name="Reveal" Content="Показать в папке" Height="29" FontSize="13" BorderThickness="0" Padding="4,0" Foreground="{DynamicResource Link}" DockPanel.Dock="Right"/>
  <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/></DockPanel>

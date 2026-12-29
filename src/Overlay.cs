@@ -256,10 +256,12 @@ sealed class DesktopFrames:IDisposable {
    foreach(var g in visible.Where(t=>t.CanMove&&t.Group!="").GroupBy(t=>t.Group)){
     string group=g.Key;var style=prefs.Get(group);if(style.Hidden)continue;
     float fs=style.Font(step);
-    var box=g.Select(cell).Aggregate(Rectangle.Union);box.Intersect(area);
+    var home=board.Grid.Screens[board.Grid.ScreenAt(g.First().At)];
+    if(g.Any(t=>!home.Contains(t.At.X,t.At.Y)))continue;
+    var box=g.Select(cell).Aggregate(Rectangle.Union);box.Intersect(home);
     if(box.Width<8||box.Height<8||visible.Any(t=>t.Group!=group&&box.IntersectsWith(cell(t))))continue;
     string title=style.Title(group,prefs.Locked);
-    var badge=style.NoCaption?Rectangle.Empty:Caption(box,area,occupied,title,fs,style.Position);
+    var badge=style.NoCaption?Rectangle.Empty:Caption(box,home,occupied,title,fs,style.Position);
     DesktopLayer frame;
     using(var bmp=Frame(box,group,style,false,null,fs))frame=new DesktopLayer(host,box,bmp,false);
     layers.Add(frame);Count++;

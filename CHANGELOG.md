@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.9.5
+
+- Plan layouts per display and optionally restore positions when a saved monitor configuration returns.
+- Размещение по мониторам и восстановление координат при возврате конфигурации экранов.
+
 ## 1.9.1
 
 - Save named desktops and switch through the tray or keyboard shortcuts.
