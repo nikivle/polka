@@ -1,5 +1,10 @@
 # Changes · Изменения
 
+## 1.8.1
+
+- Review unavailable shortcuts, duplicates and empty folders. Archive personal links with undo. Search for several extensions at once.
+- Диагностика рабочего стола, обратимый архив личных ярлыков и поиск по нескольким расширениям.
+
 ## 1.8.0
 
 - Group related tools by purpose, review uncertain matches and remember identical shortcuts locally.

@@ -10,6 +10,31 @@ using System.Xml.Linq;
 using System.Web.Script.Serialization;
 
 static class Actions {
+ internal static bool Personal(Entry e){
+  return !e.Excluded&&!e.Common&&e.Shortcut&&Data.Link(e.PathName)&&Data.CI.Equals(Path.GetDirectoryName(e.PathName),Data.Desktop);
+ }
+ internal static Dictionary<Entry,string> Diagnose(IEnumerable<Entry> items){
+  var issues=new Dictionary<Entry,string>();
+  var known=new HashSet<string>(StringComparer.Ordinal);
+  foreach(var e in items.Where(t=>!t.Excluded).OrderBy(t=>Personal(t)).ThenBy(t=>t.PathName,Data.CI)){
+   if(e.Shortcut){
+    if(e.Broken)issues[e]="Недоступная цель";
+    else if(!String.IsNullOrEmpty(e.Target)&&!known.Add(e.Key))issues[e]="Повтор";
+   }else if(!e.PathName.StartsWith("::Shell:")&&Directory.Exists(e.PathName)){
+    try{
+     if((File.GetAttributes(e.PathName)&FileAttributes.ReparsePoint)==0&&!Directory.EnumerateFileSystemEntries(e.PathName).Any())issues[e]="Пустая папка";
+    }catch(IOException){}catch(UnauthorizedAccessException){}
+   }
+  }
+  return issues;
+ }
+ internal static Batch Archive(IEnumerable<Entry> selected){
+  var dir=Path.Combine(Data.Home,"Archive",Guid.NewGuid().ToString("N"));
+  var items=selected.Where(Personal).Select(e=>new Entry{PathName=e.PathName,Destination=Path.Combine(dir,Path.GetFileName(e.PathName))}).ToList();
+  var b=Plan(items,"move","Архив ярлыков");
+  foreach(var change in b.Items)change.Hash=Digest(change.From);
+  return b;
+ }
  public static string LogDir {get{return Path.Combine(Data.Home,"History");}}
  public static IEnumerable<Batch> History(bool snapshots=true){
   if(!Directory.Exists(LogDir))yield break;
@@ -110,7 +135,9 @@ static class Actions {
      Folder(Path.GetDirectoryName(c.To),b);
      if(b.Kind=="move"){
       if(!Data.Link(c.From))throw new Exception("Можно перемещать только ярлыки.");
-      c.Hash=Digest(c.From);File.Move(c.From,c.To);
+      string hash=Digest(c.From);
+      if(!String.IsNullOrEmpty(c.Hash)&&c.Hash!=hash)throw new Exception("Ярлык изменён после проверки.");
+      c.Hash=hash;File.Move(c.From,c.To);
      }else if(Data.Link(c.From)){
       c.Hash=Digest(c.From);File.Copy(c.From,c.To,false);
      }else{

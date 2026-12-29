@@ -272,8 +272,12 @@ class Scanner:IDisposable {
   }
   Token.ThrowIfCancellationRequested();
  }
+ internal static bool Matches(string name,string[] phrases){
+  return phrases.Length==0||phrases.Any(q=>name.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0);
+ }
  public List<Entry> Scan(int page,string folder,string query,bool programs){
   Token.ThrowIfCancellationRequested();
+  var phrases=(query??"").Split(';').Select(q=>q.Trim()).Where(q=>q.Length>0).ToArray();
   var desk=new List<Entry>();var rows=new List<Entry>();
   var seen=new HashSet<string>(Data.CI);var known=new HashSet<string>(StringComparer.Ordinal);
   if(page==0||page==2)foreach(string dir in new[]{Data.Desktop,Data.Shared}){
@@ -290,7 +294,7 @@ class Scanner:IDisposable {
     if(menu&&Data.CI.Equals(dir,Data.AllStart)&&!settings.IncludeCommon)continue;
     foreach(var p in Files(dir,menu||settings.Subfolders,!menu)){
      var name=Path.GetFileName(p);
-     if(menu&&!Data.Link(p)||!menu&&programs&&!p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||!menu&&query.Length>0&&name.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+     if(menu&&!Data.Link(p)||!menu&&programs&&!p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||!menu&&!Matches(name,phrases))continue;
      if(page==3&&!p.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase))continue;
      if(page==2&&programs&&settings.HideTools&&Data.Has(name,Noise))continue;
      if(!seen.Add(p))continue;

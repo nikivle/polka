@@ -52,6 +52,21 @@ class Extra{
   s.Assigned.RemoveAt(1);Board.Commit(s,batch,true);
   Smart.Classify(E(copy),s,true);
   C(copy.Category=="Разобрать"&&copy.Review,"undo forgets suggestion");
+  var gold=U(Data.Desktop,"A1","Same");var other=U(Data.Desktop,"A2","Same");
+  using(var sc=new Scanner(s,CancellationToken.None)){
+   var original=sc.Load(gold);var duplicate=sc.Load(other);
+   var common=sc.Load(U(Data.Shared,"A3","Bad"));common.Broken=true;
+   var empty=new Entry{PathName=D("empty")};
+   var issues=Actions.Diagnose(E(duplicate,original,common,empty));
+   C(issues.Count==3&&issues.ContainsKey(duplicate)&&!issues.ContainsKey(original),"keep first duplicate and list empty folder");
+   var archive=Actions.Archive(issues.Keys);
+   C(archive.Items.Count==1&&!Actions.Run(archive,false).Any()&&!File.Exists(other)&&File.Exists(gold),"archive personal links only");
+   C(!Actions.Run(archive,true).Any()&&File.Exists(other),"undo link archive");
+   var stale=Actions.Archive(E(duplicate));File.AppendAllText(other,"changed");
+   C(Actions.Run(stale,false).Count==1&&File.Exists(other),"protect changed link before moving");
+   var search=D("phrases");F(search,"a.txt");F(search,"b.pdf");F(search,"c.zip");
+   C(sc.Scan(2,search,".txt; .PDF",false).Count==2,"multiple search extensions");
+  }
   var plugin=app("effect","");plugin.Metadata="Waves Audio";
   var game=app("Steam","steam://run/123");game.Target=@"C:\Steam\steam.exe";
   var disks=app("CrystalDiskInfo","");var tool=app("Utility","");tool.Target=@"C:\Programs\JetBrains\idea.exe";

@@ -114,7 +114,7 @@
  </Canvas></Border><TextBlock Text="Полка" FontWeight="Bold" FontSize="25" Margin="11,0,0,2" VerticalAlignment="Center"/></StackPanel>
  <StackPanel DockPanel.Dock="Bottom" Margin="12,0,0,23">
  <TextBlock Name="WatchStatus" Style="{StaticResource Small}" Foreground="{DynamicResource Link}" Margin="0,0,0,15"/>
- <TextBlock Text="ПОЛКА   /   1.8.0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
+ <TextBlock Text="ПОЛКА   /   1.8.1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Faint}"/><TextBlock Text="Windows 10 и 11" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel>
  <StackPanel>
  <TextBlock Text="ОРГАНИЗАЦИЯ" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" FontSize="11" Margin="12,0,0,10"/>
  <StackPanel Name="Menu"/>
@@ -161,7 +161,7 @@
  <Button Name="Find" DockPanel.Dock="Right" Content="Найти" Style="{StaticResource Primary}" Margin="9,0,0,0"/>
  <ComboBox Name="Where" Width="186" Margin="0,0,8,0"/><Button Name="Browse" Content="…" Width="39" Padding="0" FontSize="18" Margin="0,0,8,0" ToolTip="Выбрать папку"/>
  <ComboBox Name="What" Margin="0,0,8,0" Width="158"/>
- <Grid><TextBox Name="Query" Height="38" ToolTip="Часть имени или расширение, например .pdf"/><TextBlock Name="QueryHint" Text="Имя или .pdf" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource Faint}"/></Grid></DockPanel>
+ <Grid><TextBox Name="Query" Height="38" ToolTip="Несколько вариантов через точку с запятой, например .pdf; .docx"/><TextBlock Name="QueryHint" Text="Имя или .pdf" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource Faint}"/></Grid></DockPanel>
  <TextBlock Name="Place" Style="{StaticResource Small}" Margin="1,6,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
  </StackPanel></Border>
  <Border Grid.Row="2" Style="{StaticResource Card}">
@@ -202,6 +202,7 @@
  </DataGrid.Columns></DataGrid>
  <TextBlock Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" MaxWidth="530"/>
  <DockPanel Grid.Row="2" Margin="16,9,16,11">
+ <Button Name="Health" Content="Диагностика" Height="29" FontSize="13" BorderThickness="0" Padding="6,0" Margin="4,0,8,0" Foreground="{DynamicResource Link}" DockPanel.Dock="Right"/>
  <Button Name="Reveal" Content="Показать в папке" Height="29" FontSize="13" BorderThickness="0" Padding="4,0" Foreground="{DynamicResource Link}" DockPanel.Dock="Right"/>
  <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/></DockPanel>
  </Grid></Border>

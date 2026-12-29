@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Полка")]
 [assembly:AssemblyDescription("Порядок на рабочем столе")]
-[assembly:AssemblyVersion("1.8.0.0")]
+[assembly:AssemblyVersion("1.8.1.0")]
 
 partial class App {
  public Window w; Settings s;
@@ -60,7 +60,7 @@ partial class App {
    if((now-lastFault).TotalSeconds<10)return;
    lastFault=now;
    Directory.CreateDirectory(Data.Home);
-   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.8.0 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
+   File.WriteAllText(Path.Combine(Data.Home,"last-error.log"),now.ToString("u")+" 1.8.1 "+error.GetType().FullName+Environment.NewLine+error.StackTrace);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  bool reporting;
@@ -163,6 +163,7 @@ partial class App {
   TBox("Query").KeyDown+=(o,e)=>{if(e.Key==Key.Enter&&!busy)Scan();};
   B("Browse").Click+=delegate{Browse();SearchHint();ResetSearch();};
   B("Find").Click+=delegate{Scan();};
+  B("Health").Click+=delegate{if(!busy&&page==0)Diagnose();};
   B("Snap").Click+=delegate{int n=Actions.Snapshot(rows);Alert(n>0?"Сохранено позиций: "+n+". Восстановление доступно в истории.":"Нет доступных позиций.");};
   B("Refresh").Click+=delegate{if(busy)cts.Cancel();else Scan();};
   B("Undo").Click+=delegate{Undo(Actions.History(false).FirstOrDefault());};
@@ -198,6 +199,37 @@ partial class App {
    w.Width=Math.Min(w.Width,area.Width);w.Height=Math.Min(w.Height,area.Height);
   }
   w.Loaded+=delegate{InitFrames();Monitor();Navigate(0);};quiet=false;
+ }
+ void Diagnose(){
+  var issues=Actions.Diagnose(rows);
+  var dialog=new Window{Owner=w,Title="Диагностика рабочего стола",Width=660,Height=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,FontFamily=w.FontFamily,FontSize=14};
+  Theme.Dialog(dialog,w,"Surface");
+  var root=new DockPanel{Margin=new Thickness(22)};dialog.Content=root;
+  var title=new TextBlock{Text="Проверено объектов   "+rows.Count+"      ·      На проверку   "+issues.Count,FontSize=19,FontWeight=FontWeights.SemiBold};
+  DockPanel.SetDock(title,Dock.Top);root.Children.Add(title);
+  var sub=new TextBlock{Text="Повторы сравниваются по цели и параметрам. Недоступная цель может быть на отключённом диске. Общие ярлыки и пустые папки показаны для справки.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,14)};
+  DockPanel.SetDock(sub,Dock.Top);root.Children.Add(sub);
+  var bar=new DockPanel{Margin=new Thickness(0,16,0,0)};DockPanel.SetDock(bar,Dock.Bottom);root.Children.Add(bar);
+  var missing=new Button{Content="Найти недостающие ярлыки",Style=(Style)w.Resources[typeof(Button)]};
+  var review=new Button{Content="В архив · 0",IsEnabled=false,Style=(Style)w.Resources["Primary"],HorizontalAlignment=HorizontalAlignment.Right};
+  bar.Children.Add(missing);bar.Children.Add(review);
+  var chosen=new HashSet<Entry>();
+  var list=new StackPanel();root.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+  if(issues.Count==0)list.Children.Add(new TextBlock{Text="Недоступных целей, повторов и пустых папок не найдено.",Margin=new Thickness(0,22,0,0)});
+  foreach(var pair in issues.OrderBy(p=>p.Value).ThenBy(p=>p.Key.Name)){
+   var entry=pair.Key;
+   var check=new CheckBox{Content=pair.Value+"   ·   "+entry.Name,IsEnabled=Actions.Personal(entry),ToolTip=entry.Detail,Margin=new Thickness(4,8,0,8)};
+   check.SetResourceReference(Control.ForegroundProperty,"Ink");
+   check.Click+=delegate{if(check.IsChecked==true)chosen.Add(entry);else chosen.Remove(entry);review.IsEnabled=chosen.Count>0;review.Content="В архив · "+chosen.Count;};
+   list.Children.Add(check);
+  }
+  bool find=false;
+  missing.Click+=delegate{find=true;dialog.DialogResult=true;};
+  review.Click+=delegate{dialog.DialogResult=true;};
+  if(dialog.ShowDialog()!=true)return;
+  if(find){Navigate(2);C("Where").SelectedIndex=0;C("Filter").SelectedIndex=1;if(!busy)Scan();return;}
+  try{var batch=Actions.Archive(chosen);if(batch.Items.Count>0)Execute(batch,false);}
+  catch(Exception ex){Alert(ex.Message);}
  }
  void EditGroup(){
   var item=table.SelectedItem as Entry;if(item==null||!Intelligent)return;
@@ -248,7 +280,7 @@ partial class App {
  void SearchHint(){
   int i=C("Where").SelectedIndex;
   Show("QueryHint",i!=0&&TBox("Query").Text=="");C("What").IsEnabled=i!=0;TBox("Query").IsEnabled=i!=0;
-  L("Place").Text=i==0?"Сравнение ярлыков «Пуска» и рабочего стола. Для поиска файлов выберите диск или папку.":(i==1?"Локальные диски":chosen)+"   •   Введите часть имени или расширение, например .pdf";
+  L("Place").Text=i==0?"Сравнение ярлыков «Пуска» и рабочего стола. Для поиска файлов выберите диск или папку.":(i==1?"Локальные диски":chosen)+"   •   Имя или варианты через ; например .pdf; .docx";
  }
  void ResetSearch(){if(page==2){ReleaseRows();scanned=false;scanInfo="";skipped=0;limited=false;Render();}}
  void Monitor(){
@@ -279,7 +311,7 @@ partial class App {
    nav[i].FontWeight=i==page?FontWeights.SemiBold:FontWeights.Normal;
   }
   L("Heading").Text=names[id];L("Subhead").Text=labels[id];
-  Show("Snap",id==0);Show("Main",id<4);Show("Prefs",id==5);Show("History",id==4);Show("Refresh",id<4);Show("Undo",id<4);
+  Show("Health",id==0);Show("Snap",id==0);Show("Main",id<4);Show("Prefs",id==5);Show("History",id==4);Show("Refresh",id<4);Show("Undo",id<4);
   Show("ScanBox",id==2);Show("Banner",id!=2);
   B("Undo").IsEnabled=Actions.History(false).Any();
   if(id==5){
@@ -433,7 +465,7 @@ partial class App {
   var panel=new DockPanel{Margin=new Thickness(23)};box.Content=panel;
   var head=new TextBlock{Text=(b.Title=="Снимок значков"?"Восстановить снимок":undo?"Отменить операцию":"Проверьте изменения")+"   ·   "+(b.Kind=="edit"?b.Edits.Count(e=>e.OldGroup!=e.NewGroup):b.Items.Count(c=>!undo||c.Done)),FontSize=21,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,9)};
   DockPanel.SetDock(head,Dock.Top);panel.Children.Add(head);
-  var sub=new TextBlock{Text=b.Kind=="position"?"Проверьте координаты значков на рабочем столе.":b.Kind=="edit"?"Вернуть прежнее распределение по группам без перемещения значков?":undo?"Изменённые и отсутствующие ярлыки будут пропущены.":info+(page==1?" Перенос ярлыков может повлиять на существующие закрепления.":""),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,15)};
+  var sub=new TextBlock{Text=b.Kind=="position"?"Проверьте координаты значков на рабочем столе.":b.Kind=="edit"?"Вернуть прежнее распределение по группам без перемещения значков?":undo?"Изменённые и отсутствующие ярлыки будут пропущены.":b.Title=="Архив ярлыков"?"Личные ярлыки будут перенесены в локальный архив. Исходные программы и документы останутся на месте.":info+(page==1?" Перенос ярлыков может повлиять на существующие закрепления.":""),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,15)};
   DockPanel.SetDock(sub,Dock.Top);panel.Children.Add(sub);
   var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0)};
   var ok=new Button{Content=undo&&b.Title!="Снимок значков"?"Да, отменить":"Применить",Style=(Style)w.Resources["Primary"]};
