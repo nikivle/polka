@@ -1,0 +1,20 @@
+# Changes · Изменения
+
+## 1.7.1
+
+- Add your own application names to the Work group using a local text file. Manual assignments still take priority.
+- В группу «Работа» можно добавить свои приложения через локальный список. Ручные назначения по-прежнему имеют приоритет.
+
+## 1.7.0
+
+- Check for stable GitHub updates from Settings. Install and restart manually or opt into installation on exit.
+- Verify downloads, save a desktop snapshot, preserve preferences and roll back the executable if the startup check fails.
+- В настройках появилась проверка обновлений с GitHub. Можно обновить программу с перезапуском или включить установку при закрытии.
+- Перед обновлением «Полка» проверяет файл, сохраняет снимок значков и резервную копию настроек. Если проверочный запуск не пройдёт, вернётся прежняя программа.
+
+## 1.6.0
+
+- First public build of Polka for Windows. Choose from 12 desktop layouts, correct groups in the preview and restore saved positions.
+- Switch between light, dark and Windows appearance. Choose an accent and optionally save separate frame styles for each theme.
+- Первая публичная версия «Полки» для Windows. Можно выбрать одну из 12 схем, изменить группы в предпросмотре и восстановить сохранённые позиции значков.
+- Добавлены светлая и тёмная темы, режим «Как в Windows», выбор акцента и раздельные настройки рамок.

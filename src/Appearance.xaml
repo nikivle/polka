@@ -1,0 +1,60 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Оформление рамок" Width="866" Height="713" MinWidth="772" MinHeight="470" WindowStartupLocation="CenterOwner"
+ Background="{DynamicResource Root}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <DockPanel>
+ <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" Padding="24,16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Edge}">
+ <DockPanel><CheckBox Name="Enabled" DockPanel.Dock="Right" Content="Показывать рамки на рабочем столе" VerticalAlignment="Center"/>
+ <TextBlock Text="Оформление рамок" FontSize="23" FontWeight="SemiBold"/></DockPanel>
+ </Border>
+ <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" Padding="22,13" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Edge}">
+ <DockPanel><Button Name="Save" Content="Сохранить" Style="{DynamicResource Primary}" DockPanel.Dock="Right"/>
+ <Button Content="Отмена" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,10,0"/>
+ <Button Name="Reset" Content="Вернуть стандартный вид" HorizontalAlignment="Left" Foreground="{DynamicResource Link}" Background="{DynamicResource Tint}" BorderThickness="0"/></DockPanel>
+ </Border>
+ <Grid Margin="18,14,18,14">
+ <Grid.ColumnDefinitions><ColumnDefinition Width="310"/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+ <Border Style="{DynamicResource Card}" Padding="16">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+ <StackPanel>
+ <TextBlock Text="Группа" Style="{DynamicResource Section}"/>
+ <ComboBox Name="Scope" Height="34"/>
+ <Border Margin="0,11,0,9" Height="163" CornerRadius="12">
+ <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#303C6A" Offset="0"/><GradientStop Color="#1E284A" Offset=".6"/><GradientStop Color="#141C35" Offset="1"/></LinearGradientBrush></Border.Background>
+ <Viewbox Margin="5"><Canvas Name="Sample" Width="320" Height="198"/></Viewbox></Border>
+ <TextBlock Name="Note" Style="{DynamicResource Small}" MinHeight="32" Margin="0,0,0,6"/>
+ <CheckBox Name="VisibleFrame" Content="Показывать эту группу" Margin="0,3,0,6"/>
+ <TextBlock Name="AliasTitle" Text="Подпись на рамке" Foreground="{DynamicResource Body}" Margin="0,0,0,5"/>
+ <TextBox Name="Alias" MaxLength="42" Height="34" ToolTip="Пустое поле возвращает название группы"/>
+ <Border Height="1" Background="{DynamicResource Edge}" Margin="0,9"/>
+ <CheckBox Name="Locked" Content="Закрепить все рамки" Margin="0,0,0,4"/>
+ <TextBlock Style="{DynamicResource Small}" Text="При блокировке клики по подписям проходят к рабочему столу."/>
+ </StackPanel></ScrollViewer>
+ </Border>
+ <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="18,14,14,12">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,5,0">
+ <TextBlock Style="{DynamicResource Section}" Text="Стиль"/>
+ <UniformGrid Columns="4" Margin="0,0,-6,13">
+ <Button Name="Preset0" Content="Мягкий" Padding="3,0" Height="34" Margin="0,0,6,0"/>
+<Button Name="Preset1" Content="Контур" Padding="3,0" Height="34" Margin="0,0,6,0"/>
+<Button Name="Preset2" Content="Пунктир" Padding="3,0" Height="34" Margin="0,0,6,0"/>
+<Button Name="Preset3" Content="Карточка" Padding="3,0" Height="34" Margin="0,0,6,0"/>
+ </UniformGrid>
+ <DockPanel Margin="0,0,0,8">
+ <TextBlock Text="Цвет" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Width="65"/>
+ <Button Name="Custom" Height="34" Content="Другой…" DockPanel.Dock="Right" Padding="9,0"/>
+ <Button Name="Auto" Height="34" Content="Авто" ToolTip="Вернуть автоматический цвет для выбранной части рамки" DockPanel.Dock="Right" Padding="10,0" Margin="8,0"/>
+ <ComboBox Name="Channel" Height="34"/></DockPanel>
+ <UniformGrid Name="Palette" Columns="10" Height="31" Margin="0,0,0,12"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="22"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="FillValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Прозрачность фона" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Fill" IsSnapToTickEnabled="True" Minimum="0" Maximum="100" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Прозрачность фона"/></StackPanel></Grid><Grid Grid.Column="2"><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="StrokeValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Прозрачность линии" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Stroke" IsSnapToTickEnabled="True" Minimum="0" Maximum="100" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Прозрачность линии"/></StackPanel></Grid></Grid>
+ <Border Height="1" Background="{DynamicResource Edge}" Margin="0,3,0,10"/>
+ <DockPanel Margin="0,0,0,11"><TextBlock Text="Граница" FontWeight="SemiBold" FontSize="16" Width="120" VerticalAlignment="Center"/><ComboBox Name="Pattern" Height="34"/></DockPanel>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="22"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="WeightValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Толщина" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Weight" IsSnapToTickEnabled="True" Minimum="0" Maximum="6" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Толщина"/></StackPanel></Grid><Grid Grid.Column="2"><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="RadiusValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Скругление" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Radius" IsSnapToTickEnabled="True" Minimum="0" Maximum="36" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Скругление"/></StackPanel></Grid></Grid>
+ <Border Height="1" Background="{DynamicResource Edge}" Margin="0,3,0,12"/>
+ <DockPanel Margin="0,0,0,11">
+ <CheckBox Name="ShowLabel" Content="Подпись" FontWeight="SemiBold" Width="120" FontSize="16"/>
+ <ComboBox Name="Placement" Height="34"/></DockPanel>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="22"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="FontValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Размер текста" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Font" ToolTip="Крайнее левое положение подбирает размер автоматически" IsSnapToTickEnabled="True" Minimum="9" Maximum="30" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Размер текста"/></StackPanel></Grid><Grid Grid.Column="2"><StackPanel Margin="0,0,0,7"><DockPanel><TextBlock Name="BackValue" DockPanel.Dock="Right" Foreground="{DynamicResource Link}" FontWeight="SemiBold"/><TextBlock Text="Прозрачность плашки" Foreground="{DynamicResource Body}"/></DockPanel><Slider Name="Back" IsSnapToTickEnabled="True" Minimum="0" Maximum="100" TickFrequency="1" Margin="0,4,0,0" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Прозрачность плашки"/></StackPanel></Grid></Grid>
+ <TextBlock Text="Если выбранная сторона занята, подпись переместится на свободное место." Style="{DynamicResource Small}" Margin="0,2,0,0"/>
+ </StackPanel></ScrollViewer></Border>
+ </Grid></DockPanel>
+</Window>

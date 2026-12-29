@@ -1,0 +1,23 @@
+# Only project files can be added. Never commit test desktops, settings or local builds.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/README.ru.md
+!/CHANGELOG.md
+!/LICENSE
+!/.github/
+!/.github/workflows/
+!/.github/workflows/windows.yml
+!/images/
+!/images/settings.png
+!/images/frames.png
+!/src/
+!/src/*.cs
+!/src/*.xaml
+!/src/Polka.ico
+!/src/Polka.manifest
+!/src/build.cmd
+!/src/Run-QA.cmd
+!/src/Readme.txt
+!/images/polka.png

@@ -1,0 +1,104 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Xml.Linq;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+class Extra{
+ static string root;
+ static string D(string name){return Directory.CreateDirectory(Path.Combine(root,name)).FullName;}
+ static string F(string dir,string name,string text=""){string p=Path.Combine(dir,name);File.WriteAllText(p,text);return p;}
+ static string U(string dir,string name,string suffix){return F(dir,name+".url","[InternetShortcut]\r\nURL=https://example.org/"+suffix+"\r\n");}
+ static int ok,fail;
+ static void C(bool b,string test){if(b)ok++;else fail++;Console.WriteLine((b?"OK ":"FAIL ")+test);}
+ static List<Entry> E(params Entry[] es){return es.ToList();}
+ static void Checks(){
+ root=Droot();Data.Desktop=D("desk");Data.Shared=D("shared");Data.Start=D("menu");Data.AllStart=D("common");Data.Home=D("storage");
+ var s=new Settings();using(var sc=new Scanner(s,CancellationToken.None)){
+ var top=U(Data.Desktop,"Верх","App");var nested=U(D("desk/sub"),"Копия","nested");var common=U(Data.Shared,"Общий","public");
+ U(Data.Start,"Адрес","app");U(D("menu/sub"),"Дубль","nested");U(Data.AllStart,"Общий","public");
+ C(sc.Scan(0,"","",true).Count==2,"desktop excludes nested");
+ var menu=sc.Scan(2,"@start","",true);
+ C(menu.Count==3&&!menu.Single(x=>x.Name=="Дубль").Missing,"recursive Start and nested desktop detection");
+ C(menu.Single(x=>x.Name=="Адрес").Missing,"different case-sensitive URL path should be missing");
+ U(Data.Desktop,"Низ","app");
+ C(!sc.Scan(0,"","",true).Any(e=>e.Duplicate),"case-sensitive URL paths should be distinct");
+ U(Data.Desktop,"Повтор","App");
+ C(sc.Scan(0,"","",true).Count(e=>e.Target.EndsWith("/App")&&e.Duplicate)==2,"identical URL duplicates");
+ s.IncludeCommon=false;C(!sc.Scan(0,"","",true).Any(e=>e.Common)&&sc.Scan(1,"","",true).Count==2,"exclude common");s.IncludeCommon=true;
+ C(sc.Load(F(root,"Empty.url")).Broken,"empty URL rejected");
+ C(sc.Load(F(root,"Bad.lnk","invalid")).Broken,"invalid LNK rejected");
+ C(sc.Load(F(root,"Bad.url","[InternetShortcut]\r\nURL=not a URL")).Broken,"malformed URL rejected");
+ var auto=new Settings{AutoDesk=true,AutoStart=true,Exclude="Верх"};
+ C(Watcher.Plan(new[]{top,nested,common},auto).Count==0,"watch safeguards");
+ var f=D("folder");var exe=F(f,"App.EXE");F(f,"Setup.exe");F(f,"Файл.txt");F(D("folder/sub"),"Game.exe");
+ C(sc.Scan(2,f,"",true).Count==2,"hide installers");s.HideTools=false;
+ C(sc.Scan(2,f,"",true).Count==3,"show installers");s.Subfolders=false;
+ C(sc.Scan(2,f,"",false).Count==3,"search without subfolders");s.Subfolders=true;
+ C(sc.Scan(2,f,"фАЙЛ",false).Count==1,"Cyrillic search");
+ C(sc.Scan(2,f,"gaME",true).Count==1,"nested program search");
+ C(sc.Scan(2,Path.Combine(root,"absent"),"",false).Count==0&&sc.Skip>0,"missing directory");
+ var e1=sc.Load(exe);e1.Destination=Path.Combine(Data.Desktop,"App.lnk");var e2=sc.Load(top);e2.Destination=common;
+ var b=Actions.Plan(E(e1,e2),"create","QA");
+ C(Actions.Run(b,false).Count==1&&b.Items.Count(x=>x.Done)==1&&Scanner.Url(common).EndsWith("/public"),"partial success preserves occupied file");
+ C(Data.CI.Equals(sc.Load(e1.Destination).Target,exe)&&!sc.Scan(2,f,"app",true).Single().Missing,"LNK target and presence");
+ C(Actions.Run(Actions.History().First(),true).Count==0&&File.Exists(exe)&&!File.Exists(e1.Destination)&&!Actions.History().Any(),"undo partial operation");
+ var e3=sc.Load(top);e3.Destination=Path.Combine(D("safe"),"moved.url");var bm=Actions.Plan(E(e3),"move","QA");
+ C(Actions.Run(bm,false).Count==0,"move url");U(Data.Desktop,"Верх","new");
+ C(Actions.Run(Actions.History().First(),true).Count==1&&Scanner.Url(top).EndsWith("/new")&&File.Exists(e3.Destination),"undo refuses occupied original");
+ File.Move(top,Path.Combine(root,"temp.url"));
+ C(Actions.Run(Actions.History().First(),true).Count==0&&Scanner.Url(top).EndsWith("/App"),"retry undo");
+ C(Actions.Run(Actions.Plan(E(e1),"move","QA"),false).Count==1&&File.Exists(exe),"move refuses original exe");
+ var planned=new HashSet<string>(Data.CI);C(Data.Unique(top,planned).EndsWith("(2).url")&&Data.Unique(top,planned).EndsWith("(3).url"),"reserved and existing names");
+ File.SetLastWriteTime(top,new DateTime(2020,3,14));s.Date=1;var dt=sc.Load(top);dt.Broken=true;
+ C(dt.When==dt.Modified&&dt.DateText=="14.03.2020","modified date");s.Date=0;C(sc.Load(top).When==sc.Load(top).Created,"created date");
+ var modes=new[]{dt.Category,"В","2020-03","2020","URL","Недоступные"};
+ for(int i=0;i<6;i++){s.Sort=i;var sample=E(dt,e1,e2,sc.Load(nested));s.Reverse=false;var list=Data.Order(sample,s);s.Reverse=true;
+ C(Data.Group(dt,i)==modes[i]&&list.AsEnumerable().Reverse().SequenceEqual(Data.Order(sample,s)),"group & reverse "+i);}
+ foreach(string bad in new[]{"nonsense","=word","CON=a","../unsafe=x","valid=, "}){bool thrown=false;try{using(var x=new Scanner(new Settings{Rules=bad},CancellationToken.None)){}}catch{thrown=true;}C(thrown,"bad rule "+bad);}
+ using(var custom=new Scanner(new Settings{Rules="Свои = верх,экспорт\r\nГруппа = верх"},CancellationToken.None))C(custom.Load(top).Category=="Свои","rule priority");
+ string[] names={"1С Предприятие.exe","1Cestart.exe","Тест.bat","Запуск.cmd","Тест.ps1","Termius.exe","TLauncher.exe","RadminVPN.exe","FL Studio 2026.exe","COSMOS.exe","Waves Applications v15","Chrome.exe","Firefox.exe","CrystalDiskInfo.exe","MSI Afterburner.exe","Cyberpunk.exe","OperationReport.txt","Waves Application v15"};
+ string[] groups={"1С","1С","Команды","Команды","Команды","Работа","Minecraft","Minecraft","Музыка","Музыка","Музыка","Браузеры","Браузеры","Диагностика ПК","Диагностика ПК","Игры","Документы","Музыка"};
+ for(int i=0;i<names.Length;i++){var x=sc.Load(names[i].StartsWith("Waves")?D(names[i]):F(root,names[i]));Smart.Classify(E(x),s,true);C(x.Category==groups[i],names[i]+" -> "+x.Category);}
+ var urlA=sc.Load(F(root,"one.url","[InternetShortcut]\r\nURL=https://EXAMPLE.ORG:443/App?a=Yes#Hello"));
+ var urlB=sc.Load(F(root,"two.url","[InternetShortcut]\r\nURL=https://example.org/App?a=Yes#Hello"));
+ C(!urlA.Broken&&urlA.Key==urlB.Key,"host and default port");
+ C(urlA.Key!=sc.Load(U(root,"lower","App?a=yes#Hello")).Key,"URL query case");
+ C(urlA.Key!=sc.Load(U(root,"fragment","App?a=Yes#hello")).Key,"URL fragment case");
+ C(!sc.Load(F(root,"game.url","[InternetShortcut]\r\nURL=steam://rungameid/105600")).Broken,"valid game scheme");
+ C(sc.Load(F(root,"invalid.url","[InternetShortcut]\r\nURL=https://")).Broken,"missing web host");
+ C(!sc.Load(F(root,"Opera.exe")).Category.Equals("Программы")&&sc.Load(F(root,"Opera GX.exe")).Category=="Браузеры","Opera GX");
+ C(sc.Load(F(root,"Unicode.exe")).Category!="Разработка","Unicode is not Code");
+ Func<string,string,string> task=(n,t)=>{var x=new Entry{Name=n,PathName="demo.lnk",Shortcut=true,Target=t,Category="Программы"};Smart.Classify(E(x),new Settings(),true);return x.Category;};
+ C(task("Satisfactory",@"D:\Library\FactoryGameSteam.exe")=="Игры","game executable ending Steam.exe");
+ C(task("Игровой клиент",@"C:\Games\Steam.exe")=="Лаунчеры","actual Steam client");
+ C(task("Резервная копия Chrome",@"D:\Data\Chrome.xlsx")=="Документы","document beats app name");
+ C(task("Партия",@"D:\Записи\трек.flp")=="Музыка","project via shortcut");
+ C(task("Рабочая станция",@"D:\Tools\MobaXterm.exe")=="Работа","remote client");
+ C(task("Чистка",@"D:\Tools\WizTree.exe")=="Диагностика ПК","disk analysis");
+ C(task("Отчёт Minecraft",@"D:\Документы\Minecraft.pdf")=="Документы","document beats game");
+ C(task("Браузер",@"D:\Tools\LibreWolf.exe")=="Браузеры","additional browser");
+ var tools=Path.Combine(Data.Home,"work-tools.txt");
+ File.WriteAllText(tools,"  \nExampleDesk\n");
+ C(task("ExampleDesk",@"D:\Tools\ExampleDesk.exe")=="Работа","local work tools");
+ C(task("ExampleDesk",@"D:\Docs\ExampleDesk.pdf")=="Документы","local tools respect document type");
+ File.WriteAllText(tools,"");
+ C(task("ExampleDesk",@"D:\Tools\ExampleDesk.exe")!="Работа","empty local list matches nothing");
+ C(task("FL Studio backup",@"D:\Scripts\backup.cmd")=="Команды","script beats app");
+ var many=D("many");for(int i=0;i<5002;i++)F(many,i+".txt");
+ C(sc.Scan(2,many,"",false).Count==5000&&sc.Limited,"5000 result limit");
+ }
+ using(var cts=new CancellationTokenSource(250))using(var scan=new Scanner(s,cts.Token)){
+ bool cancel=false;try{scan.Scan(2,"@pc","QA_NO_MATCH_0795",false);}catch(OperationCanceledException){cancel=true;}C(cancel,"cancel PC scan");}
+ var paths=Enumerable.Range(0,37).Select(i=>new Entry{PathName=Path.Combine(Environment.GetEnvironmentVariable("APPDATA"),"A & Я "+i+".lnk")}).ToList();
+ var expected=Enumerable.Range(0,37).Select(i=>@"%APPDATA%\A & Я "+i+".lnk");
+ foreach(int mode in new[]{0,2}){
+ var x=XDocument.Parse(Actions.Export(paths,mode));C(x.Descendants().Attributes("DesktopApplicationLinkPath").Select(a=>a.Value).SequenceEqual(expected)&&(mode==0||x.Descendants().Count(e=>e.Name.LocalName=="Group")==3),"XML order portable and escapes "+mode);}
+ var pins=new JavaScriptSerializer().Deserialize<Dictionary<string,List<Dictionary<string,string>>>>(Actions.Export(paths,1));
+ C(pins["pinnedList"].Select(x=>x["desktopAppLink"]).SequenceEqual(expected),"JSON order portable and escapes");
+ }
+ static string Droot(){return Directory.CreateDirectory(Path.Combine("test-data",Guid.NewGuid().ToString("N"))).FullName;}
+ [STAThread] static int Main(){Console.OutputEncoding=Encoding.UTF8;Checks();Console.WriteLine("OK="+ok+" FAIL="+fail);return fail>0?1:0;}
+}
